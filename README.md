@@ -2,6 +2,16 @@
 
 面向 ClockworkPi DevTerm A06 的个人工具箱。已知设备可通过 CUPS 队列 devterm_printer 打印纯文字；新增脚本未在真机验证。
 
+## 快速安装（推荐）
+
+```sh
+git clone https://github.com/wjianbo/devterm-toolkit.git
+cd devterm-toolkit
+sh setup.sh
+```
+
+已克隆则运行 `git pull` 后执行 `sh setup.sh`。每项操作单独确认，默认 N；Vim 配置追加前备份，TTY 通过系统交互配置。不要使用 sudo 运行整个脚本。打印前确认电量充足。已有 Leader+p 映射时请跳过 Vim 配置。脚本尚未在真机测试。
+
 ## 1. 下载及检查环境
 
 ```sh
