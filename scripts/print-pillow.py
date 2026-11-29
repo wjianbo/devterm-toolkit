@@ -5,6 +5,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 width = int(os.getenv("PRINT_WIDTH", "384"))
 size = int(os.getenv("FONT_SIZE", "24"))
+spacing = int(os.getenv("LINE_SPACING", "14"))
+if spacing < 0:
+    sys.exit("LINE_SPACING must be non-negative")
 margin = 12
 if width <= 2 * margin or size <= 0:
     sys.exit("Invalid width or font size")
@@ -28,7 +31,7 @@ for paragraph in text.expandtabs(4).splitlines():
         line += char
     lines.append(line)
 ascent, descent = font.getmetrics()
-step = ascent + descent + 6
+step = ascent + descent + spacing
 image = Image.new("L", (width, 2 * margin + step * len(lines)), 255)
 draw = ImageDraw.Draw(image)
 for i, line in enumerate(lines):
