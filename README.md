@@ -47,7 +47,14 @@ echo '翻译喜欢的文字。日本語。' | sh scripts/print-text.sh
 source ~/devterm-toolkit/vim/print.vim
 ```
 
-如果克隆到其他目录，修改路径。重启 Vim 或重新 source 配置。Visual 模式选中文字，按默认 Leader + p（通常为反斜杠 p）。会覆盖默认复制寄存器；检查是否与已有快捷键冲突。
+如果克隆到其他目录，修改路径。重启 Vim 或重新 source 配置。Visual 模式选中文字，使用以下快捷键（默认 Leader 为反斜杠）：
+
+- Leader+p：普通打印
+- Leader+r：Special Elite 24px
+- Leader+rs：Special Elite 20px
+- Leader+rl：Special Elite 32px
+
+短映射 Leader+r 与长映射共享前缀，Vim 会等待 timeoutlen 后执行短映射。请检查已有快捷键冲突。复古打印使用 Pillow，主要适用于拉丁文字。快捷键尚未在真机测试。已通过 setup.sh 配置的用户只需 git pull 并重启 Vim。
 
 ## 5. Typewriter 打印主题
 
@@ -65,7 +72,7 @@ PDF 页面宽度 58mm、长度 100mm 是试验值；根据 lpoptions 输出调�
 
 ### PNG 位图打印（实验）
 
-普通文字打印已确认可用，但 PDF 提交后设备无反应。默认改为 PDF 转 PNG 再通过 CUPS 提交，不指定纸型。PNG 是否能实际打印尚未验证。
+普通文字打印已确认可用，但 PDF 提交后设备无反应。默认改为 PDF 转 PNG 再通过 CUPS 提交，不指定纸型。用户已在 DevTerm A06 上确认 Todo 和复古短句 PNG 可正常打印。
 
 ```sh
 sudo apt install poppler-utils python3
@@ -91,4 +98,4 @@ FONT_SIZE=32 python3 scripts/print-pillow.py note.txt
 OUTPUT_PNG=/tmp/retro.png python3 scripts/print-pillow.py note.txt
 ```
 
-第一项提交三张文字测试，CUPS 可能忽略 font 参数。Pillow 直接加载 Special Elite TTF 并生成黑白 PNG，不经过 HTML/PDF。默认宽度 384px、字号 24px，可通过 PRINT_WIDTH、FONT_SIZE、RETRO_FONT 调整。OUTPUT_PNG 只保存图片，不打印。中文日文建议使用原 print-retro.sh 的字体回退方案。PNG 的 CUPS 支持尚未在真机确认；若无反应请检查 lpstat -t 和 CUPS 日志。新增脚本尚未真机测试。
+第一项提交三张文字测试，CUPS 可能忽略 font 参数。Pillow 直接加载 Special Elite TTF 并生成黑白 PNG，不经过 HTML/PDF。默认宽度 384px、字号 24px，可通过 PRINT_WIDTH、FONT_SIZE、RETRO_FONT 调整。OUTPUT_PNG 只保存图片，不打印。中文日文建议使用原 print-retro.sh 的字体回退方案。用户已确认 Pillow PNG 在加入 orientation-requested=3 后方向及字形正常；若无反应请检查 lpstat -t 和 CUPS 日志。
