@@ -1,2 +1,58 @@
-# -devterm-toolkit
-Personal toolkit for ClockworkPi DevTerm
+# DevTerm Toolkit
+
+面向 ClockworkPi DevTerm A06 的个人工具箱。已知设备可通过 CUPS 队列 devterm_printer 打印纯文字；新增脚本未在真机验证。
+
+## 1. 下载及检查环境
+
+```sh
+git clone https://github.com/wjianbo/devterm-toolkit.git
+cd devterm-toolkit
+lpstat -p
+lpoptions -p devterm_printer -l
+ls /usr/local/bin | grep -i print
+```
+
+私有仓库需要 GitHub 身份验证，可使用已配置的 SSH 或 HTTPS 凭据。
+
+## 2. TTY 字体
+
+Ctrl+Alt+F1–F6 进入控制台。运行 `sudo dpkg-reconfigure console-setup`，选择 UTF-8、TerminusBold、10x20 或 12x24，再运行 `sudo setupcon`。也可备份 /etc/default/console-setup 后手动合并 config/console-setup.example 的两项。原生 TTY 不完整支持中日文；桌面终端不受此设置影响。
+
+## 3. 打印测试
+
+```sh
+sh scripts/test-size.sh
+echo 'Hello DevTerm' | sh scripts/print-text.sh
+echo 'Hello DevTerm' | CPI=8 LPI=4 sh scripts/print-text.sh
+echo '翻译喜欢的文字。日本語。' | sh scripts/print-text.sh
+```
+
+第一条使用驱动 FIFO 的八进制控制码测试五档字号；仅在接口存在且驱动运行时执行，否则可能阻塞。低电量时先充电。CPI/LPI 是否有效取决于过滤器。脚本也接受文件路径，PRINTER 环境变量可覆盖队列名。
+
+## 4. Vim
+
+在 ~/.vimrc 添加：
+
+```vim
+source ~/devterm-toolkit/vim/print.vim
+```
+
+如果克隆到其他目录，修改路径。重启 Vim 或重新 source 配置。Visual 模式选中文字，按默认 Leader + p（通常为反斜杠 p）。会覆盖默认复制寄存器；检查是否与已有快捷键冲突。
+
+## 5. Typewriter 打印主题
+
+```sh
+sudo apt install curl fontconfig fonts-noto-cjk weasyprint
+sh scripts/install-font.sh
+fc-match 'Special Elite'
+weasyprint templates/todo.html todo.pdf
+lp -d devterm_printer -o media=Custom.58x100mm todo.pdf
+```
+
+或直接运行 `sh scripts/print-todo.sh`。编辑 templates/todo.html 修改任务和日期。Special Elite 仅覆盖拉丁字符，中日文回退至思源宋体。字体下载地址若失效，请从 https://fonts.google.com/specimen/Special+Elite 下载并放入 ~/.local/share/fonts，执行 fc-cache -f。
+
+PDF 页面宽度 58mm、长度 100mm 是试验值；根据 lpoptions 输出调整纸型及模板 @page，长列表可能分页。先验证 PDF 打印和缩放，再自动化。纯文本 CUPS 打印不自动采用该字体。
+
+## 6. 后续
+
+动态 Markdown/JSON 转换、Life Note 同步、TUI 尚未实现。热敏纸会褪色，原始数据应数字保存。
