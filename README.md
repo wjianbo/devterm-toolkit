@@ -80,3 +80,15 @@ PRINT_FORMAT=pdf sh scripts/print-todo.sh
 ## 6. 后续
 
 动态 Markdown/JSON 转换、Life Note 同步、TUI 尚未实现。热敏纸会褪色，原始数据应数字保存。
+
+## 7. 直接字体与 Pillow 打印实验
+
+```sh
+sudo apt install python3-pil
+sh scripts/test-font.sh
+echo 'One day at a time.' | python3 scripts/print-pillow.py
+FONT_SIZE=32 python3 scripts/print-pillow.py note.txt
+OUTPUT_PNG=/tmp/retro.png python3 scripts/print-pillow.py note.txt
+```
+
+第一项提交三张文字测试，CUPS 可能忽略 font 参数。Pillow 直接加载 Special Elite TTF 并生成黑白 PNG，不经过 HTML/PDF。默认宽度 384px、字号 24px，可通过 PRINT_WIDTH、FONT_SIZE、RETRO_FONT 调整。OUTPUT_PNG 只保存图片，不打印。中文日文建议使用原 print-retro.sh 的字体回退方案。PNG 的 CUPS 支持尚未在真机确认；若无反应请检查 lpstat -t 和 CUPS 日志。新增脚本尚未真机测试。
