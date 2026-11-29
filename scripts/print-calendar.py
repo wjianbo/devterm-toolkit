@@ -8,6 +8,7 @@ p = argparse.ArgumentParser(description="Print a monthly thermal calendar")
 p.add_argument("year", nargs="?", type=int, default=today.year)
 p.add_argument("month", nargs="?", type=int, default=today.month)
 p.add_argument("--output", help="Save PNG instead of printing")
+p.add_argument("--legacy", action="store_true", help="Use original CUPS options")
 p.add_argument("--notes", type=int, default=2)
 a = p.parse_args()
 if not 1 <= a.year <= 9999 or not 1 <= a.month <= 12 or not 0 <= a.notes <= 20:
@@ -59,4 +60,9 @@ else:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)/"calendar.png"
         im.save(path)
-        subprocess.run(["lp","-d",os.getenv("PRINTER","devterm_printer"),"-o","orientation-requested=3",str(path)],check=True)
+        cmd = ["lp","-d",os.getenv("PRINTER","devterm_printer"),"-o","orientation-requested=3"]
+        if not a.legacy:
+            # Fit the entire bitmap on one custom page; allow extra paper margins.
+            paper_height = max(58, round(58 * im.height / im.width + 12))
+            cmd += ["-o", f"media=Custom.58x{paper_height}mm", "-o", "fit-to-page"]
+        subprocess.run(cmd + [str(path)],check=True)
