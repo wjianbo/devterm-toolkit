@@ -38,7 +38,7 @@ def font(size, bold=False):
     return ImageFont.truetype(path, size)
 scale = width / 384
 def s(n): return round(n * scale)
-weeks = calendar.Calendar(firstweekday=0).monthdayscalendar(a.year, a.month)
+weeks = calendar.Calendar(firstweekday=6).monthdayscalendar(a.year, a.month)
 offset = 42 if a.habit else 0
 height = s(offset + 136 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
 im = Image.new("L", (width, height), 255)
@@ -61,14 +61,14 @@ if a.habit:
 else:
     center(width//2,s(32),f"{a.year:04d}.{a.month:02d}",title)
 rule(s(65+offset))
-for i, name in enumerate(("Mo","Tu","We","Th","Fr","Sa","Su")):
+for i, name in enumerate(("Su","Mo","Tu","We","Th","Fr","Sa")):
     x = s(12)+(width-s(24))*(i+0.5)/7
     center(x,s(100+offset),name,small)
 for row, week in enumerate(weeks):
     for i, day in enumerate(week):
         if day:
             x = s(12)+(width-s(24))*(i+0.5)/7
-            center(x,s(143+offset+51*row),str(day),bold if i>=5 else regular)
+            center(x,s(143+offset+51*row),str(day),bold if i in (0, 6) else regular)
 bottom = s(offset+136+51*len(weeks)-12)
 rule(bottom)
 if a.notes:
