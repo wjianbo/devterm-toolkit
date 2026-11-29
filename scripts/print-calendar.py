@@ -76,5 +76,5 @@ else:
             media = next((n for n in (105, 210, 297, 3276) if n >= paper_height), None)
             if media is None:
                 p.error("Calendar exceeds supported paper length")
-            cmd += ["-o", f"PageSize=X48MMY{media}MM", "-o", "BlankSpace=False", "-o", "fit-to-page"]
+            cmd += ["-o", f"PageSize=X48MMY{media}MM", "-o", "BlankSpace=True"]
         subprocess.run(cmd + [str(path)],check=True)
