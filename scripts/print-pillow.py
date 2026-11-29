@@ -41,4 +41,4 @@ with tempfile.TemporaryDirectory() as tmp:
     if output:
         image.save(output)
     else:
-        subprocess.run(["lp", "-d", os.getenv("PRINTER", "devterm_printer"), str(path)], check=True)
+        subprocess.run(["lp", "-d", os.getenv("PRINTER", "devterm_printer"), "-o", "orientation-requested=3", str(path)], check=True)
