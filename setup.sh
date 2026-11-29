@@ -13,7 +13,7 @@ ask() {
 }
 if ask 'Install dependencies (sudo apt)?'; then
   sudo apt update
-  sudo apt install curl fontconfig fonts-noto-cjk weasyprint cups-client poppler-utils python3 python3-pil
+  sudo apt install curl fontconfig fonts-noto-cjk weasyprint cups-client poppler-utils python3 python3-pil python3-markdown
 fi
 if ask 'Install Special Elite font?'; then
   sh scripts/install-font.sh
