@@ -40,10 +40,10 @@ scale = width / 384
 def s(n): return round(n * scale)
 weeks = calendar.Calendar(firstweekday=0).monthdayscalendar(a.year, a.month)
 offset = 42 if a.habit else 0
-height = s(offset + 112 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
+height = s(offset + 136 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
 im = Image.new("L", (width, height), 255)
 d = ImageDraw.Draw(im)
-regular, bold, title, small = font(s(25)), font(s(25), True), font(s(43), True), font(s(17))
+regular, bold, title, small = font(s(25)), font(s(25), True), font(s(43), True), font(s(20))
 def center(x,y,t,f,heavy=False):
     d.text((x,y),t,font=f,fill=0,anchor="mm",stroke_width=s(1) if heavy else 0)
 def rule(y):
@@ -62,13 +62,13 @@ if a.habit:
 rule(s(65+offset))
 for i, name in enumerate(("Mo","Tu","We","Th","Fr","Sa","Su")):
     x = s(12)+(width-s(24))*(i+0.5)/7
-    center(x,s(88+offset),name,small)
+    center(x,s(100+offset),name,small)
 for row, week in enumerate(weeks):
     for i, day in enumerate(week):
         if day:
             x = s(12)+(width-s(24))*(i+0.5)/7
-            center(x,s(119+offset+51*row),str(day),bold if i>=5 else regular)
-bottom = s(offset+112+51*len(weeks)-12)
+            center(x,s(143+offset+51*row),str(day),bold if i>=5 else regular)
+bottom = s(offset+136+51*len(weeks)-12)
 rule(bottom)
 if a.notes:
     d.text((s(12),bottom+s(10)),"NOTES",font=small,fill=0)
