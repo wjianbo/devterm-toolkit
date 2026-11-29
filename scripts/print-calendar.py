@@ -62,7 +62,10 @@ else:
         im.save(path)
         cmd = ["lp","-d",os.getenv("PRINTER","devterm_printer"),"-o","orientation-requested=3"]
         if not a.legacy:
-            # Fit the entire bitmap on one custom page; allow extra paper margins.
-            paper_height = max(58, round(58 * im.height / im.width + 12))
-            cmd += ["-o", f"media=Custom.58x{paper_height}mm", "-o", "fit-to-page"]
+            # Use supported 48mm media and leave room for the complete bitmap.
+            paper_height = im.height / im.width * 48 + 12
+            media = next((n for n in (105, 210, 297, 3276) if n >= paper_height), None)
+            if media is None:
+                p.error("Calendar exceeds supported paper length")
+            cmd += ["-o", f"PageSize=X48MMY{media}MM", "-o", "BlankSpace=False", "-o", "fit-to-page"]
         subprocess.run(cmd + [str(path)],check=True)
