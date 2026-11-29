@@ -11,6 +11,7 @@ p.add_argument("--output", help="Save PNG instead of printing")
 p.add_argument("--legacy", action="store_true", help="Use original CUPS options")
 p.add_argument("--notes", type=int, default=0)
 p.add_argument("--theme", choices=["retro", "terminal"], default="retro")
+p.add_argument("--habit", help="Habit name printed above the calendar")
 a = p.parse_args()
 if not 1 <= a.year <= 9999 or not 1 <= a.month <= 12 or not 0 <= a.notes <= 20:
     p.error("Invalid year, month or notes count")
@@ -38,7 +39,8 @@ def font(size, bold=False):
 scale = width / 384
 def s(n): return round(n * scale)
 weeks = calendar.Calendar(firstweekday=0).monthdayscalendar(a.year, a.month)
-height = s(112 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
+offset = 42 if a.habit else 0
+height = s(offset + 112 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
 im = Image.new("L", (width, height), 255)
 d = ImageDraw.Draw(im)
 regular, bold, title, small = font(s(25)), font(s(25), True), font(s(43), True), font(s(17))
@@ -47,16 +49,26 @@ def center(x,y,t,f,heavy=False):
 def rule(y):
     d.line((s(12),y,width-s(12),y),fill=0,width=max(1,s(1)))
 center(width//2,s(32),f"{a.year:04d}.{a.month:02d}",title)
-rule(s(65))
+if a.habit:
+    habit_font = font(s(25))
+    for size in range(s(25), max(8, s(12))-1, -1):
+        habit_font = font(size)
+        bounds = habit_font.getbbox(a.habit)
+        if bounds[2] - bounds[0] <= width - s(24):
+            break
+    else:
+        p.error("Habit name too long; use a shorter name")
+    center(width//2,s(77),a.habit,habit_font)
+rule(s(65+offset))
 for i, name in enumerate(("Mo","Tu","We","Th","Fr","Sa","Su")):
     x = s(12)+(width-s(24))*(i+0.5)/7
-    center(x,s(88),name,small)
+    center(x,s(88+offset),name,small)
 for row, week in enumerate(weeks):
     for i, day in enumerate(week):
         if day:
             x = s(12)+(width-s(24))*(i+0.5)/7
-            center(x,s(119+51*row),str(day),bold if i>=5 else regular)
-bottom = s(112+51*len(weeks)-12)
+            center(x,s(119+offset+51*row),str(day),bold if i>=5 else regular)
+bottom = s(offset+112+51*len(weeks)-12)
 rule(bottom)
 if a.notes:
     d.text((s(12),bottom+s(10)),"NOTES",font=small,fill=0)
