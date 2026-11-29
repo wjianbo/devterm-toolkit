@@ -53,6 +53,7 @@ source ~/devterm-toolkit/vim/print.vim
 - Leader+r：Special Elite 24px
 - Leader+rs：Special Elite 20px
 - Leader+rl：Special Elite 32px
+- Leader+m：Markdown 排版打印
 
 短映射 Leader+r 与长映射共享前缀，Vim 会等待 timeoutlen 后执行短映射。请检查已有快捷键冲突。复古打印使用 Pillow，主要适用于拉丁文字。快捷键尚未在真机测试。已通过 setup.sh 配置的用户只需 git pull 并重启 Vim。
 
@@ -109,3 +110,13 @@ LINE_SPACING=20 python3 scripts/print-pillow.py note.txt
 ```
 
 Vim 快捷键也继承 LINE_SPACING；可在 ~/.vimrc 中设置 `let $LINE_SPACING = '20'`。实际纸面行距仍受 CUPS 缩放影响。
+
+## 8. Markdown 打印
+
+```sh
+sudo apt install python3-markdown
+sh scripts/print-markdown.sh note.md
+printf '# Today\n\n- [ ] Read\n- [x] Tennis\n' | sh scripts/print-markdown.sh
+```
+
+Vim Visual 模式使用 Leader+m。支持标题（含下划线式标题）、强调、列表、任务框、引用、分割线、代码和基本表格。图片不打印，原始 HTML 不执行。使用 Special Elite 与 CJK 回退，粗体和斜体由渲染器模拟；默认按 58×100mm 分页后转 PNG。Markdown 行距独立于 Pillow LINE_SPACING。新增模式尚未真机验证。
