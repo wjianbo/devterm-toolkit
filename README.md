@@ -99,3 +99,13 @@ OUTPUT_PNG=/tmp/retro.png python3 scripts/print-pillow.py note.txt
 ```
 
 第一项提交三张文字测试，CUPS 可能忽略 font 参数。Pillow 直接加载 Special Elite TTF 并生成黑白 PNG，不经过 HTML/PDF。默认宽度 384px、字号 24px，可通过 PRINT_WIDTH、FONT_SIZE、RETRO_FONT 调整。OUTPUT_PNG 只保存图片，不打印。中文日文建议使用原 print-retro.sh 的字体回退方案。用户已确认 Pillow PNG 在加入 orientation-requested=3 后方向及字形正常；若无反应请检查 lpstat -t 和 CUPS 日志。
+
+### Pillow 行距
+
+默认额外行间距为 14px（原为 6px）。可使用 LINE_SPACING 调整：
+
+```sh
+LINE_SPACING=20 python3 scripts/print-pillow.py note.txt
+```
+
+Vim 快捷键也继承 LINE_SPACING；可在 ~/.vimrc 中设置 `let $LINE_SPACING = '20'`。实际纸面行距仍受 CUPS 缩放影响。
