@@ -1,0 +1,3 @@
+# Merge these values into /etc/default/console-setup; do not overwrite it.
+FONTFACE="TerminusBold"
+FONTSIZE="12x24"
