@@ -48,17 +48,18 @@ def center(x,y,t,f,heavy=False):
     d.text((x,y),t,font=f,fill=0,anchor="mm",stroke_width=s(1) if heavy else 0)
 def rule(y):
     d.line((s(12),y,width-s(12),y),fill=0,width=max(1,s(1)))
-center(width//2,s(32),f"{a.year:04d}.{a.month:02d}",title)
 if a.habit:
-    habit_font = font(s(25))
-    for size in range(s(25), max(8, s(12))-1, -1):
+    for size in range(s(43), max(8, s(12))-1, -1):
         habit_font = font(size)
         bounds = habit_font.getbbox(a.habit)
         if bounds[2] - bounds[0] <= width - s(24):
             break
     else:
         p.error("Habit name too long; use a shorter name")
-    center(width//2,s(77),a.habit,habit_font)
+    center(width//2,s(32),a.habit,habit_font)
+    center(width//2,s(77),f"{a.year:04d}.{a.month:02d}",regular)
+else:
+    center(width//2,s(32),f"{a.year:04d}.{a.month:02d}",title)
 rule(s(65+offset))
 for i, name in enumerate(("Mo","Tu","We","Th","Fr","Sa","Su")):
     x = s(12)+(width-s(24))*(i+0.5)/7
