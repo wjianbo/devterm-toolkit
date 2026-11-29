@@ -52,16 +52,30 @@ source ~/devterm-toolkit/vim/print.vim
 ## 5. Typewriter 打印主题
 
 ```sh
-sudo apt install curl fontconfig fonts-noto-cjk weasyprint
+sudo apt install curl fontconfig fonts-noto-cjk weasyprint poppler-utils python3
 sh scripts/install-font.sh
 fc-match 'Special Elite'
 weasyprint templates/todo.html todo.pdf
-lp -d devterm_printer -o media=Custom.58x100mm todo.pdf
+sh scripts/print-rendered.sh todo.pdf
 ```
 
 或直接运行 `sh scripts/print-todo.sh`。编辑 templates/todo.html 修改任务和日期。Special Elite 仅覆盖拉丁字符，中日文回退至思源宋体。字体下载地址若失效，请从 https://fonts.google.com/specimen/Special+Elite 下载并放入 ~/.local/share/fonts，执行 fc-cache -f。
 
 PDF 页面宽度 58mm、长度 100mm 是试验值；根据 lpoptions 输出调整纸型及模板 @page，长列表可能分页。先验证 PDF 打印和缩放，再自动化。纯文本 CUPS 打印不自动采用该字体。
+
+### PNG 位图打印（实验）
+
+普通文字打印已确认可用，但 PDF 提交后设备无反应。默认改为 PDF 转 PNG 再通过 CUPS 提交，不指定纸型。PNG 是否能实际打印尚未验证。
+
+```sh
+sudo apt install poppler-utils python3
+sh scripts/print-todo.sh
+echo 'One day at a time.' | sh scripts/print-retro.sh
+sh scripts/print-retro.sh notes.txt
+PRINT_FORMAT=pdf sh scripts/print-todo.sh
+```
+
+默认宽度 384 像素，可用 PRINT_WIDTH 环境变量调整。多页 PDF 逐页提交 PNG。复古文字脚本支持标准输入或一个 UTF-8 文件，长文本按 100mm 页面分页。若 PNG 仍无反应，检查 lpstat -t 和 /var/log/cups/error_log；CUPS 接收任务不代表设备已打印。
 
 ## 6. 后续
 
