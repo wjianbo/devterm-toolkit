@@ -130,7 +130,7 @@ python3 scripts/print-calendar.py 2027 1 --notes 0
 python3 scripts/print-calendar.py 2026 12 --output /tmp/calendar.png
 ```
 
-默认当月、周一开始、无备注区、Special Elite 复古字体。使用 `--theme terminal` 切换 Cascadia Code（未安装则回退系统等宽字体），`--notes 2` 添加备注。CALENDAR_FONT 可指定字体文件，PRINT_WIDTH 默认 384，PRINTER 可指定队列。使用 Pillow 和已验证的纵向 CUPS 参数；48mm 官方纸型已在真机打印出完整日期；新版复古排版尚未真机验证。不包含节假日。
+默认当月、周日开始、无备注区、Special Elite 复古字体。使用 `--theme terminal` 切换 Cascadia Code（未安装则回退系统等宽字体），`--notes 2` 添加备注。CALENDAR_FONT 可指定字体文件，PRINT_WIDTH 默认 384，PRINTER 可指定队列。使用 Pillow 和已验证的纵向 CUPS 参数；48mm 官方纸型已在真机打印出完整日期；新版复古排版尚未真机验证。不包含节假日。
 
 ### Habit Tracker
 
