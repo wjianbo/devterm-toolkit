@@ -120,3 +120,14 @@ printf '# Today\n\n- [ ] Read\n- [x] Tennis\n' | sh scripts/print-markdown.sh
 ```
 
 Vim Visual 模式使用 Leader+m。支持标题（含下划线式标题）、强调、列表、任务框、引用、分割线、代码和基本表格。图片不打印，原始 HTML 不执行。使用 Special Elite 与 CJK 回退，粗体和斜体由渲染器模拟；默认按 58×100mm 分页后转 PNG。Markdown 行距独立于 Pillow LINE_SPACING。新增模式尚未真机验证。
+
+## 月历打印
+
+```sh
+python3 scripts/print-calendar.py
+python3 scripts/print-calendar.py 2026 12
+python3 scripts/print-calendar.py 2027 1 --notes 0
+python3 scripts/print-calendar.py 2026 12 --output /tmp/calendar.png
+```
+
+默认当月、周一开始、周末加粗、两行备注。优先使用 Cascadia Code，未安装则使用系统等宽字体。CALENDAR_FONT 可指定字体文件，PRINT_WIDTH 默认 384，PRINTER 可指定队列。使用 Pillow 和已验证的纵向 CUPS 参数；月历本身尚未真机验证。不包含节假日。
