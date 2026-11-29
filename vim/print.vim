@@ -10,6 +10,8 @@ function! DevTermPrint(size) abort
   endtry
   if a:size == 0
     let l:cmd = 'sh ' . shellescape(s:root . '/scripts/print-text.sh')
+  elseif a:size == -1
+    let l:cmd = 'sh ' . shellescape(s:root . '/scripts/print-markdown.sh')
   else
     let l:cmd = 'env -u OUTPUT_PNG FONT_SIZE=' . a:size . ' python3 ' . shellescape(s:root . '/scripts/print-pillow.py')
   endif
@@ -25,3 +27,5 @@ xnoremap <leader>p :<C-U>call DevTermPrint(0)<CR>
 xnoremap <leader>r :<C-U>call DevTermPrint(24)<CR>
 xnoremap <leader>rs :<C-U>call DevTermPrint(20)<CR>
 xnoremap <leader>rl :<C-U>call DevTermPrint(32)<CR>
+
+xnoremap <leader>m :<C-U>call DevTermPrint(-1)<CR>
