@@ -9,7 +9,8 @@ p.add_argument("year", nargs="?", type=int, default=today.year)
 p.add_argument("month", nargs="?", type=int, default=today.month)
 p.add_argument("--output", help="Save PNG instead of printing")
 p.add_argument("--legacy", action="store_true", help="Use original CUPS options")
-p.add_argument("--notes", type=int, default=2)
+p.add_argument("--notes", type=int, default=0)
+p.add_argument("--theme", choices=["retro", "terminal"], default="retro")
 a = p.parse_args()
 if not 1 <= a.year <= 9999 or not 1 <= a.month <= 12 or not 0 <= a.notes <= 20:
     p.error("Invalid year, month or notes count")
@@ -18,6 +19,15 @@ if width < 224:
     p.error("PRINT_WIDTH must be at least 224")
 def font(size, bold=False):
     path = os.getenv("CALENDAR_FONT")
+    if not path and a.theme == "retro":
+        candidate = Path.home() / ".local/share/fonts/SpecialElite-Regular.ttf"
+        if candidate.is_file():
+            path = str(candidate)
+        else:
+            match = subprocess.check_output(["fc-match", "-f", "%{family}\n%{file}", "Special Elite"], text=True).splitlines()
+            if "special elite" not in match[0].lower():
+                p.error("Special Elite not installed; run scripts/install-font.sh or use --theme terminal")
+            path = match[1]
     if not path:
         family = "Cascadia Code:style=Bold" if bold else "Cascadia Code"
         match = subprocess.check_output(["fc-match", "-f", "%{family}\n%{file}", family], text=True).splitlines()
@@ -28,7 +38,7 @@ def font(size, bold=False):
 scale = width / 384
 def s(n): return round(n * scale)
 weeks = calendar.Calendar(firstweekday=0).monthdayscalendar(a.year, a.month)
-height = s(125 + 39 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
+height = s(112 + 51 * len(weeks) + (35 + 32 * a.notes if a.notes else 0))
 im = Image.new("L", (width, height), 255)
 d = ImageDraw.Draw(im)
 regular, bold, title, small = font(s(25)), font(s(25), True), font(s(43), True), font(s(17))
@@ -36,18 +46,17 @@ def center(x,y,t,f,heavy=False):
     d.text((x,y),t,font=f,fill=0,anchor="mm",stroke_width=s(1) if heavy else 0)
 def rule(y):
     d.line((s(12),y,width-s(12),y),fill=0,width=max(1,s(1)))
-center(width//2,s(18),"MONTHLY CALENDAR",small)
-center(width//2,s(53),f"{a.year:04d}.{a.month:02d}",title)
-rule(s(80))
+center(width//2,s(32),f"{a.year:04d}.{a.month:02d}",title)
+rule(s(65))
 for i, name in enumerate(("Mo","Tu","We","Th","Fr","Sa","Su")):
     x = s(12)+(width-s(24))*(i+0.5)/7
-    center(x,s(99),name,small,i>=5)
+    center(x,s(88),name,small)
 for row, week in enumerate(weeks):
     for i, day in enumerate(week):
         if day:
             x = s(12)+(width-s(24))*(i+0.5)/7
-            center(x,s(128+39*row),str(day),bold if i>=5 else regular,i>=5)
-bottom = s(125+39*len(weeks)-12)
+            center(x,s(119+51*row),str(day),bold if i>=5 else regular)
+bottom = s(112+51*len(weeks)-12)
 rule(bottom)
 if a.notes:
     d.text((s(12),bottom+s(10)),"NOTES",font=small,fill=0)
