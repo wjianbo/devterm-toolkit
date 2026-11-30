@@ -26,23 +26,23 @@ dest.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
     staging = Path(tmp)
     for size in (10, 12):
-        for region in ("zh_hans", "ja"):
-            pattern = re.compile(rf"fusion-pixel-{size}px-monospaced-{region}(?:[-.])", re.I)
-            candidates = [a for a in release["assets"] if pattern.search(a["name"]) and a["name"].lower().endswith((".zip", ".ttf")) and (a["name"].lower().endswith(".ttf") or "ttf" in a["name"].lower())]
-            if len(candidates) != 1:
-                sys.exit(f"Cannot uniquely identify TTF asset for {size}px {region}; inspect official release {release['html_url']}")
-            asset = candidates[0]
-            print("Downloading", asset["name"], flush=True)
-            data = fetch(asset["browser_download_url"])
-            if asset["name"].lower().endswith(".zip"):
-                with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                    fonts = [n for n in archive.namelist() if n.lower().endswith(".ttf")]
-                    if len(fonts) != 1:
-                        sys.exit("Expected exactly one TTF in " + asset["name"])
-                    data = archive.read(fonts[0])
-            if data[:4] not in (b"\x00\x01\x00\x00", b"true"):
-                sys.exit("Invalid TTF data")
-            (staging / f"fusion-pixel-{size}px-{region}.ttf").write_bytes(data)
+        pattern = re.compile(rf"^fusion-pixel-font-{size}px-monospaced-ttf-v[0-9.]+\.zip$", re.I)
+        candidates = [a for a in release["assets"] if pattern.fullmatch(a["name"])]
+        if len(candidates) != 1:
+            sys.exit(f"Cannot identify {size}px TTF archive: {release['html_url']}")
+        asset = candidates[0]
+        print("Downloading", asset["name"], flush=True)
+        with zipfile.ZipFile(io.BytesIO(fetch(asset["browser_download_url"]))) as archive:
+            fonts = [n for n in archive.namelist() if n.lower().endswith(".ttf")]
+            for region in ("zh_hans", "ja"):
+                aliases = ("zh-hans", "zh-cn", "sc") if region == "zh_hans" else ("ja", "jp")
+                matches = [n for n in fonts if any(re.search(r"(?:^|-)" + alias + r"(?:-|\.|$)", Path(n).name.lower().replace("_", "-")) for alias in aliases)]
+                if len(matches) != 1:
+                    sys.exit(f"Cannot identify {region} font in {asset['name']}. Available TTF files: {fonts}")
+                data = archive.read(matches[0])
+                if data[:4] not in (b"\x00\x01\x00\x00", b"true"):
+                    sys.exit("Invalid TTF data")
+                (staging / f"fusion-pixel-{size}px-{region}.ttf").write_bytes(data)
     for path in staging.iterdir():
         shutil.copyfile(path, dest / path.name)
         print("Installed", dest / path.name)
