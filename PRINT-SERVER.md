@@ -40,7 +40,13 @@ Experimental. Hardware testing and automatic startup configuration remain pendin
 
 Select Auto, Special Elite, Noto Serif CJK, Noto Sans CJK, Fusion Pixel 12px or Fusion Pixel 10px in the web interface. API field: font=auto|retro|serif|sans|pixel12|pixel10. CLI scripts accept the same values via PRINT_FONT. Retro falls back to Noto Serif for CJK input.
 
-For Fusion Pixel, obtain the proportional or monospaced TTF variants from https://github.com/TakWolf/fusion-pixel-font/releases and copy/rename the appropriate language variants to these local paths (these are toolkit-defined names, not necessarily upstream filenames):
+Install Fusion Pixel directly from the official GitHub release using:
+
+```sh
+python3 scripts/install-pixel-fonts.py
+```
+
+The installer downloads the monospaced TTF variants for Chinese and Japanese at 10px and 12px. To select a specific release, pass its tag as an argument. No sudo is required. If upstream asset names change, the installer stops with an error. Alternatively, download the appropriate TTF variants manually from https://github.com/TakWolf/fusion-pixel-font/releases and rename them to these local paths:
 
 - ~/.local/share/fonts/fusion-pixel-12px-zh_hans.ttf
 - ~/.local/share/fonts/fusion-pixel-12px-ja.ttf
