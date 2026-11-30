@@ -5,7 +5,7 @@ A mobile-friendly web interface for the built-in thermal printer. Run the toolki
 ## Start
 
 ```sh
-sudo apt install python3-flask python3-waitress python3-pil
+sudo apt install python3-flask python3-waitress python3-pil fonts-noto-cjk fontconfig
 python3 print-server.py --lan
 ```
 
@@ -30,7 +30,7 @@ curl -H 'X-Print-Request: 1' \
   -F mode=text -F 'text=Hello DevTerm' http://127.0.0.1:8080/api/print
 ```
 
-For authenticated mode add `-u "print:$PRINT_TOKEN"` to curl. Use /api/preview for a PNG. Modes: text, todo (one task per line), label, calendar (month=YYYY-MM), habit (month and text), image (multipart image file). Text rendering uses the existing Special Elite script; CJK glyphs may be missing. The CUPS response confirms submission, not physical printing.
+For authenticated mode add `-u "print:$PRINT_TOKEN"` to curl. Use /api/preview for a PNG. Modes: text, todo (one task per line), label, calendar (month=YYYY-MM), habit (month and text), image (multipart image file). Text rendering uses Special Elite for Latin-only input and Noto Serif CJK SC/JP for Chinese/Japanese. Set language=auto (default), zh, or ja in the form or API. Auto selects Japanese when kana is present, Chinese for Han-only text. Mixed-language text uses one CJK font for the whole text; emoji and rare glyphs are not guaranteed. The CUPS response confirms submission, not physical printing.
 
 ## Status
 
