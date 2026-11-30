@@ -11,7 +11,7 @@ import shutil
 try:
     import readline
 except ImportError:
-    pass
+    readline = None
 
 
 from PIL import Image, ImageDraw
@@ -84,7 +84,7 @@ def main():
     else:
         args.preview.mkdir(parents=True, exist_ok=True)
     args.save.parent.mkdir(parents=True, exist_ok=True)
-    immersive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM", "dumb") != "dumb" and not args.classic
+    immersive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM", "dumb") != "dumb" and not args.classic and readline is not None
     def restore():
         if immersive:
             print("\x1b[r\x1b[?1049l", end="", flush=True)
@@ -98,9 +98,33 @@ def main():
             header = "TYPEWRITER"
             date = datetime.date.today().isoformat()
             print("\x1b[2m" + header + " " * max(1, cols-len(header)-len(date)-1) + date + "\x1b[0m", end="")
-            footer = f"{args.font} / {args.size}px   |   Enter: print   Ctrl+D: exit"
+            footer = f"{args.font} / {args.size}px   |   Ctrl+L: clear   Ctrl+D: exit"
             print(f"\x1b[{rows};1H\x1b[2m{footer[:cols-1]}\x1b[0m", end="")
             print(f"\x1b[3;{rows-1}r\x1b[3;1H", end="", flush=True)
+    if immersive:
+        # Readline's clear-screen clears the header/footer too. Its redraw
+        # preserves the edit buffer and cursor; repaint chrome before input
+        # resumes using a custom terminal clear capability via a key macro.
+        # Use a Python callback registered through GNU Readline's C API.
+        import ctypes
+        try:
+            lib = ctypes.CDLL(readline.__file__)
+            callback_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_int)
+            @callback_type
+            def clear_body(count, key):
+                sys.stdout.write("\x1b[3;1H")
+                for row in range(3, rows):
+                    sys.stdout.write(f"\x1b[{row};1H\x1b[2K")
+                sys.stdout.write("\x1b[3;1H")
+                sys.stdout.flush()
+                lib.rl_on_new_line()
+                lib.rl_forced_update_display()
+                return 0
+            lib.rl_bind_key.argtypes = [ctypes.c_int, callback_type]
+            lib.rl_bind_key(12, clear_body)
+        except (OSError, AttributeError):
+            # Avoid destroying the fixed status bars on unsupported builds.
+            readline.parse_and_bind('"\\C-l": ""')
     if not immersive:
         print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
     count = 0
