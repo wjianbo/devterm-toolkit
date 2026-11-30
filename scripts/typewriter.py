@@ -53,8 +53,9 @@ def main():
     style = {"special-elite": "retro", "fusion-pixel": "pixel12"}.get(args.font, args.font)
     if not args.preview:
         try:
-            if not stat.S_ISFIFO(os.stat(args.device).st_mode):
-                p.error("Printer input must be an existing FIFO")
+            mode = os.stat(args.device).st_mode
+            if not (stat.S_ISFIFO(mode) or stat.S_ISCHR(mode)):
+                p.error("Printer input must be an existing FIFO or character device")
         except OSError as exc:
             p.error(str(exc))
     else:
@@ -78,7 +79,7 @@ def main():
                     img.save(out, format="PNG")
                     print(out.name)
             else:
-                fd = os.open(args.device, os.O_WRONLY | os.O_NONBLOCK)
+                fd = os.open(args.device, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
                 try:
                     os.set_blocking(fd, True)
                     with os.fdopen(fd, "wb", closefd=False) as out:
