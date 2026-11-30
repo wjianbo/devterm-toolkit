@@ -6,6 +6,13 @@ import os
 from pathlib import Path
 import stat
 import sys
+import atexit
+import shutil
+try:
+    import readline
+except ImportError:
+    pass
+
 
 from PIL import Image, ImageDraw
 from print_fonts import cjk_language, selected_font
@@ -62,6 +69,7 @@ def main():
     p.add_argument("--device", default="/tmp/DEVTERM_PRINTER_IN")
     p.add_argument("--save", type=Path, default=Path.home() / "typewriter" / (datetime.date.today().isoformat() + ".txt"))
     p.add_argument("--preview", type=Path, help="Save each line as a PNG instead of printing")
+    p.add_argument("--classic", action="store_true", help="Use the original terminal prompt")
     args = p.parse_args()
     if not 8 <= args.size <= 96 or not 0 <= args.spacing <= 96:
         p.error("Invalid size or spacing")
@@ -76,11 +84,29 @@ def main():
     else:
         args.preview.mkdir(parents=True, exist_ok=True)
     args.save.parent.mkdir(parents=True, exist_ok=True)
-    print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
+    immersive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM", "dumb") != "dumb" and not args.classic
+    def restore():
+        if immersive:
+            print("\x1b[r\x1b[?1049l", end="", flush=True)
+    if immersive:
+        cols, rows = shutil.get_terminal_size((80, 24))
+        if rows < 6:
+            immersive = False
+        else:
+            atexit.register(restore)
+            print("\x1b[?1049h\x1b[2J\x1b[H", end="")
+            header = "TYPEWRITER"
+            date = datetime.date.today().isoformat()
+            print("\x1b[2m" + header + " " * max(1, cols-len(header)-len(date)-1) + date + "\x1b[0m", end="")
+            footer = f"{args.font} / {args.size}px   |   Enter: print   Ctrl+D: exit"
+            print(f"\x1b[{rows};1H\x1b[2m{footer[:cols-1]}\x1b[0m", end="")
+            print(f"\x1b[3;{rows-1}r\x1b[3;1H", end="", flush=True)
+    if not immersive:
+        print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
     count = 0
     while True:
         try:
-            line = input("> ")
+            line = input("" if immersive else "> ")
         except (EOFError, KeyboardInterrupt):
             print()
             break
@@ -103,9 +129,13 @@ def main():
                     os.close(fd)
             count += 1
         except (OSError, RuntimeError, ValueError) as exc:
+            restore()
+            immersive = False
             print(f"Output failed: {exc}. Check the saved text before retrying.", file=sys.stderr)
             return 1
-    print(f"{count} lines submitted.")
+    restore()
+    immersive = False
+    print(f"{count} lines submitted. Saved to {args.save}")
     return 0
 
 if __name__ == "__main__":
