@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Authenticated LAN print server for DevTerm Toolkit."""
-import os, sys, secrets, subprocess, tempfile, threading, datetime, io
+import argparse, os, sys, secrets, subprocess, tempfile, threading, datetime, io
 from pathlib import Path
 from flask import Flask, request, Response, jsonify, send_file
 from PIL import Image, ImageOps, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent
 TOKEN = os.environ.get("PRINT_TOKEN", "")
-if len(TOKEN) < 16:
-    raise SystemExit("Set PRINT_TOKEN to a random password of at least 16 characters")
+AUTH = False
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 4000000
@@ -18,7 +17,7 @@ WIDTH = 384
 @app.before_request
 def auth():
     a = request.authorization
-    if not a or not secrets.compare_digest(a.password or "", TOKEN):
+    if AUTH and (not a or not secrets.compare_digest((a.password or "").encode("utf-8"), TOKEN.encode("utf-8"))):
         return Response("Authentication required", 401, {"WWW-Authenticate": 'Basic realm="DevTerm"'})
     if request.method == "POST" and request.headers.get("X-Print-Request") != "1":
         return Response("Missing request header", 403)
@@ -108,4 +107,13 @@ document.querySelector('#preview').onclick=()=>run('preview');document.querySele
 
 if __name__ == "__main__":
     from waitress import serve
-    serve(app, host=os.getenv("PRINT_HOST","127.0.0.1"), port=int(os.getenv("PRINT_PORT","8080")), threads=2)
+    parser = argparse.ArgumentParser(description="DevTerm Print Server")
+    parser.add_argument("--lan", action="store_true", help="Allow access from the local network")
+    parser.add_argument("--auth", action="store_true", help="Require PRINT_TOKEN password")
+    args = parser.parse_args()
+    AUTH = args.auth or bool(TOKEN)
+    if AUTH and len(TOKEN) < 16:
+        parser.error("Set PRINT_TOKEN to a random password of at least 16 characters")
+    if args.lan and not AUTH:
+        print("Warning: anyone on the local network can print. Use trusted Wi-Fi only.", flush=True)
+    serve(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=int(os.getenv("PRINT_PORT","8080")), threads=2)
