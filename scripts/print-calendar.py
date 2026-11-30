@@ -49,8 +49,10 @@ def center(x,y,t,f,heavy=False):
 def rule(y):
     d.line((s(12),y,width-s(12),y),fill=0,width=max(1,s(1)))
 if a.habit:
+    from print_fonts import cjk_language, cjk_font
+    language = cjk_language(a.habit)
     for size in range(s(43), max(8, s(12))-1, -1):
-        habit_font = font(size)
+        habit_font = cjk_font(size, language) if language else font(size)
         bounds = habit_font.getbbox(a.habit)
         if bounds[2] - bounds[0] <= width - s(24):
             break
