@@ -98,18 +98,7 @@ def job(action):
 
 @app.get("/")
 def index():
-    return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevTerm Print Server</title>
-<style>body{font:16px system-ui;max-width:480px;margin:24px auto;padding:0 16px;background:#f5f4ef;color:#222}input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:8px 0}button{background:#222;color:white;border:0;border-radius:6px}img{display:block;max-width:100%;margin:16px auto;border:1px solid #ccc}textarea{min-height:140px}</style>
-<h1>DevTerm Print Server</h1><form id="form"><label>Mode<select name="mode" id="mode"><option>text</option><option>todo</option><option>calendar</option><option>habit</option><option>label</option><option>image</option></select></label><label>Language<select name="language"><option value="auto">Auto</option><option value="zh">简体中文</option><option value="ja">日本語</option></select></label><label>Font<select name="font"><option value="auto">Auto</option><option value="retro">Special Elite</option><option value="serif">Noto Serif CJK</option><option value="sans">Noto Sans CJK</option><option value="dotgothic16">DotGothic16</option><option value="pixel12">Fusion Pixel 12px</option><option value="pixel10">Fusion Pixel 10px</option></select></label><textarea name="text" placeholder="Enter text or one task per line"></textarea><input type="month" name="month" id="month"><input type="file" name="image" accept="image/*"><button type="button" id="preview">Preview</button><button type="button" id="print">Print</button></form><p id="status" role="status"></p><img id="paper" hidden alt="Print preview">
-<script>
-const f=document.querySelector('#form'), s=document.querySelector('#status'), p=document.querySelector('#paper');
-const d=new Date(); document.querySelector('#month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-function fields(){const m=f.elements.mode.value; for(const [name,show] of [['text',!['calendar','image'].includes(m)],['month',['calendar','habit'].includes(m)],['image',m==='image']]){f.elements[name].hidden=!show;f.elements[name].disabled=!show;}}
-f.elements.mode.onchange=fields;fields();
-f.onsubmit=e=>e.preventDefault();
-async function run(action){const buttons=f.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);s.textContent='Working…';try{const r=await fetch('/api/'+action,{method:'POST',headers:{'X-Print-Request':'1'},body:new FormData(f)});if(!r.ok){const j=await r.json();throw Error(j.error||'Request failed');}if(action==='preview'){if(p.src.startsWith('blob:'))URL.revokeObjectURL(p.src);p.src=URL.createObjectURL(await r.blob());p.hidden=false;s.textContent='Preview ready';}else{s.textContent=(await r.json()).message;}}catch(e){s.textContent=e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
-document.querySelector('#preview').onclick=()=>run('preview');document.querySelector('#print').onclick=()=>{if(confirm('Send to printer?'))run('print');};
-</script></html>"""
+    return send_file(ROOT / "web" / "index.html", mimetype="text/html")
 
 if __name__ == "__main__":
     from waitress import serve
