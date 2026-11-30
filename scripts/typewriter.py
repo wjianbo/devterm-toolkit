@@ -15,10 +15,25 @@ def render(line, style, size, width, spacing):
     font = selected_font(size, language, "serif" if style == "retro" and language else style)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     lines = [""]
-    for char in line.expandtabs(4):
-        if lines[-1] and probe.textlength(lines[-1] + char, font=font) > width - 24:
+    import re
+    limit = width - 24
+    pending = ""
+    for token in re.findall(r"[^\S\n]+|[!-~]+|[^\x00-\x7f]|.", line.expandtabs(4)):
+        if token.isspace():
+            pending += token
+            continue
+        candidate = lines[-1] + pending + token
+        if probe.textlength(candidate, font=font) <= limit:
+            lines[-1] = candidate
+            pending = ""
+            continue
+        if lines[-1]:
             lines.append("")
-        lines[-1] += char
+        pending = ""
+        for char in token:
+            if lines[-1] and probe.textlength(lines[-1] + char, font=font) > limit:
+                lines.append("")
+            lines[-1] += char
     ascent, descent = font.getmetrics()
     step = ascent + descent + spacing
     img = Image.new("L", (width, step * len(lines)), 255)
