@@ -12,14 +12,14 @@ margin = 12
 if width <= 2 * margin or size <= 0:
     sys.exit("Invalid width or font size")
 font_path = os.getenv("RETRO_FONT") or str(Path.home() / ".local/share/fonts/SpecialElite-Regular.ttf")
-font = ImageFont.truetype(font_path, size)
 text = Path(sys.argv[1]).read_text(encoding="utf-8") if len(sys.argv) == 2 else sys.stdin.read()
 if len(sys.argv) > 2:
     sys.exit("Usage: print-pillow.py [file]")
 if not text.strip():
     sys.exit("No text to print")
-if any(ord(c) > 127 for c in text):
-    print("Warning: Special Elite may not cover all characters; use print-retro.sh for CJK fallback.", file=sys.stderr)
+from print_fonts import cjk_language, cjk_font
+language = cjk_language(text)
+font = cjk_font(size, language) if language else ImageFont.truetype(font_path, size)
 probe = ImageDraw.Draw(Image.new("L", (1, 1)))
 lines = []
 for paragraph in text.expandtabs(4).splitlines():
