@@ -61,6 +61,90 @@ def raster(img):
                 data[y * stride + x // 8] |= 128 >> (x % 8)
     return b"\x1dv0\x00" + stride.to_bytes(2, "little") + h.to_bytes(2, "little") + data
 
+
+def enable_soft_sound(volume):
+    """Play a synthesized soft key sound using ALSA and GNU Readline."""
+    import ctypes
+    import math
+    import struct
+    import subprocess
+    import threading
+    import queue
+
+    if readline is None or not shutil.which("aplay") or not sys.stdin.isatty():
+        raise RuntimeError("Sound requires GNU Readline, a terminal and aplay (alsa-utils)")
+    lib = ctypes.CDLL(readline.__file__)
+    slot = ctypes.c_void_p.in_dll(lib, "rl_getc_function")
+    getc_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
+    original_address = slot.value
+    original = getc_type(original_address) if original_address else lib.rl_getc
+    original.argtypes = [ctypes.c_void_p]
+    original.restype = ctypes.c_int
+    rate = 44100
+    phase = 0.0
+    samples = []
+    for i in range(rate // 10):
+        t = i / rate
+        fraction = min(t / .08, 1)
+        frequency = 200 * (.25 ** fraction)
+        gain = .6 * ((.01 / .6) ** fraction)
+        phase += 2 * math.pi * frequency / rate
+        samples.append(int(32767 * volume / 100 * gain * math.sin(phase)))
+    pending = queue.Queue(maxsize=4)
+    stopped = threading.Event()
+
+    def play():
+        # A persistent PCM stream avoids starting a player for every key.
+        try:
+            with subprocess.Popen(
+                ["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-c", "1",
+                 "-r", str(rate), "--buffer-time=30000", "--period-time=10000"],
+                stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
+            ) as player:
+                block = rate // 100
+                voices = []
+                while not stopped.is_set():
+                    while True:
+                        try:
+                            pending.get_nowait()
+                            voices.append(0)
+                        except queue.Empty:
+                            break
+                    mixed = [0] * block
+                    for offset in voices:
+                        for j in range(min(block, len(samples) - offset)):
+                            mixed[j] += samples[offset + j]
+                    voices = [offset + block for offset in voices if offset + block < len(samples)]
+                    player.stdin.write(struct.pack("<" + "h" * block, *(max(-32768, min(32767, v)) for v in mixed)))
+                player.stdin.close()
+        except (OSError, ValueError):
+            stopped.set()
+
+    worker = threading.Thread(target=play, daemon=True)
+    worker.start()
+
+    @getc_type
+    def get_key(stream):
+        key = original(stream)
+        if (32 <= key <= 126 or 192 <= key <= 255 or key in (8, 10, 13, 127)) and not stopped.is_set():
+            try:
+                pending.put_nowait(True)
+            except queue.Full:
+                pass
+        return key
+
+    slot.value = ctypes.cast(get_key, ctypes.c_void_p).value
+
+    def cleanup():
+        slot.value = original_address
+        stopped.set()
+        worker.join(timeout=.3)
+        # Keep the C callback alive until the hook is restored.
+        _ = get_key
+
+    atexit.register(cleanup)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--font", choices=["special-elite", "fusion-pixel", "pixel10", "pixel12", "dotgothic16", "serif", "sans"], default="special-elite")
@@ -70,7 +154,11 @@ def main():
     p.add_argument("--save", type=Path, default=Path.home() / "typewriter" / (datetime.date.today().isoformat() + ".txt"))
     p.add_argument("--preview", type=Path, help="Save each line as a PNG instead of printing")
     p.add_argument("--classic", action="store_true", help="Use the original terminal prompt")
+    p.add_argument("--sound", choices=["off", "soft"], default="off")
+    p.add_argument("--volume", type=int, default=30, help="Key sound volume (0-100)")
     args = p.parse_args()
+    if not 0 <= args.volume <= 100:
+        p.error("Volume must be between 0 and 100")
     if not 8 <= args.size <= 96 or not 0 <= args.spacing <= 96:
         p.error("Invalid size or spacing")
     style = {"special-elite": "retro", "fusion-pixel": "pixel12"}.get(args.font, args.font)
@@ -127,6 +215,11 @@ def main():
             readline.parse_and_bind('"\\C-l": ""')
     if not immersive:
         print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
+    if args.sound == "soft" and args.volume:
+        try:
+            enable_soft_sound(args.volume)
+        except (RuntimeError, OSError, ValueError, AttributeError) as exc:
+            print(f"Sound unavailable: {exc}", file=sys.stderr)
     count = 0
     while True:
         try:
