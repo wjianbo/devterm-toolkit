@@ -18,7 +18,12 @@ if not 1 <= a.year <= 9999 or not 1 <= a.month <= 12 or not 0 <= a.notes <= 20:
 width = int(os.getenv("PRINT_WIDTH", "384"))
 if width < 224:
     p.error("PRINT_WIDTH must be at least 224")
+from print_fonts import cjk_language, selected_font
+style = os.getenv("PRINT_FONT", "auto")
+language = cjk_language(a.habit or "")
 def font(size, bold=False):
+    if style != "auto":
+        return selected_font(size, language, "serif" if style == "retro" and language else style)
     path = os.getenv("CALENDAR_FONT")
     if not path and a.theme == "retro":
         candidate = Path.home() / ".local/share/fonts/SpecialElite-Regular.ttf"
@@ -52,7 +57,7 @@ if a.habit:
     from print_fonts import cjk_language, cjk_font
     language = cjk_language(a.habit)
     for size in range(s(43), max(8, s(12))-1, -1):
-        habit_font = cjk_font(size, language) if language else font(size)
+        habit_font = cjk_font(size, language) if language and style == 'auto' else font(size)
         bounds = habit_font.getbbox(a.habit)
         if bounds[2] - bounds[0] <= width - s(24):
             break
