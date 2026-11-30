@@ -67,12 +67,11 @@ def enable_soft_sound(volume):
     import ctypes
     import math
     import struct
-    import subprocess
     import threading
     import queue
 
-    if readline is None or not shutil.which("aplay") or not sys.stdin.isatty():
-        raise RuntimeError("Sound requires GNU Readline, a terminal and aplay (alsa-utils)")
+    if readline is None or not sys.stdin.isatty():
+        raise RuntimeError("Sound requires GNU Readline and a terminal")
     lib = ctypes.CDLL(readline.__file__)
     slot = ctypes.c_void_p.in_dll(lib, "rl_getc_function")
     getc_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)
@@ -93,32 +92,63 @@ def enable_soft_sound(volume):
     pending = queue.Queue(maxsize=4)
     stopped = threading.Event()
 
-    def play():
-        # A persistent PCM stream avoids starting a player for every key.
+    alsa = ctypes.CDLL("libasound.so.2")
+    pcm = ctypes.c_void_p()
+    alsa.snd_pcm_open.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+    alsa.snd_pcm_set_params.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_uint]
+    alsa.snd_pcm_writei.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+    alsa.snd_pcm_writei.restype = ctypes.c_long
+    alsa.snd_pcm_recover.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    alsa.snd_pcm_close.argtypes = [ctypes.c_void_p]
+    alsa.snd_pcm_drop.argtypes = [ctypes.c_void_p]
+    alsa.snd_strerror.argtypes = [ctypes.c_int]
+    alsa.snd_strerror.restype = ctypes.c_char_p
+
+    def check(code):
+        if code < 0:
+            raise RuntimeError(alsa.snd_strerror(code).decode(errors="replace"))
+
+    check(alsa.snd_pcm_open(ctypes.byref(pcm), os.getenv("TYPEWRITER_PCM", "default").encode(), 0, 0))
+    try:
+        # S16_LE, interleaved, mono; request a 10 ms total buffer.
+        check(alsa.snd_pcm_set_params(pcm, 2, 3, 1, rate, 1, 10000))
+    except RuntimeError:
         try:
-            with subprocess.Popen(
-                ["aplay", "-q", "-t", "raw", "-f", "S16_LE", "-c", "1",
-                 "-r", str(rate), "--buffer-time=30000", "--period-time=10000"],
-                stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
-            ) as player:
-                block = rate // 100
-                voices = []
-                while not stopped.is_set():
-                    while True:
-                        try:
-                            pending.get_nowait()
-                            voices.append(0)
-                        except queue.Empty:
-                            break
-                    mixed = [0] * block
-                    for offset in voices:
-                        for j in range(min(block, len(samples) - offset)):
-                            mixed[j] += samples[offset + j]
-                    voices = [offset + block for offset in voices if offset + block < len(samples)]
-                    player.stdin.write(struct.pack("<" + "h" * block, *(max(-32768, min(32767, v)) for v in mixed)))
-                player.stdin.close()
-        except (OSError, ValueError):
+            check(alsa.snd_pcm_set_params(pcm, 2, 3, 1, rate, 1, 20000))
+        except RuntimeError:
+            alsa.snd_pcm_close(pcm)
+            raise
+
+    def play():
+        block = rate // 200
+        voices = []
+        try:
+            while not stopped.is_set():
+                while True:
+                    try:
+                        pending.get_nowait()
+                        voices.append(0)
+                    except queue.Empty:
+                        break
+                mixed = [0] * block
+                for offset in voices:
+                    for j in range(min(block, len(samples) - offset)):
+                        mixed[j] += samples[offset + j]
+                voices = [offset + block for offset in voices if offset + block < len(samples)]
+                data = ctypes.create_string_buffer(struct.pack("<" + "h" * block, *(max(-32768, min(32767, v)) for v in mixed)))
+                written = 0
+                while written < block and not stopped.is_set():
+                    n = alsa.snd_pcm_writei(pcm, ctypes.byref(data, written * 2), block - written)
+                    if n < 0:
+                        check(alsa.snd_pcm_recover(pcm, n, 1))
+                    elif n:
+                        written += n
+        except (RuntimeError, OSError, ValueError) as exc:
+            print(f"Sound stopped: {exc}", file=sys.stderr)
+        finally:
             stopped.set()
+            alsa.snd_pcm_drop(pcm)
+            alsa.snd_pcm_close(pcm)
 
     worker = threading.Thread(target=play, daemon=True)
     worker.start()
