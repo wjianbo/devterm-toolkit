@@ -38,7 +38,10 @@ step = ascent + descent + spacing
 image = Image.new("L", (width, 2 * margin + step * len(lines)), 255)
 draw = ImageDraw.Draw(image)
 for i, line in enumerate(lines):
-    draw.text((margin, margin + i * step + ascent), line, font=font, fill=0, anchor="ls")
+    alignment = os.getenv("PRINT_ALIGN", "left")
+    length = probe.textlength(line, font=font)
+    x = margin if alignment == "left" else (width-length)/2 if alignment == "center" else width-margin-length
+    draw.text((x, margin + i * step + ascent), line, font=font, fill=0, anchor="ls")
 image = image.point(lambda p: 255 if p >= 128 else 0, mode="1")
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "retro.png"
