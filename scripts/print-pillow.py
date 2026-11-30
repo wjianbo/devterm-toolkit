@@ -17,9 +17,12 @@ if len(sys.argv) > 2:
     sys.exit("Usage: print-pillow.py [file]")
 if not text.strip():
     sys.exit("No text to print")
-from print_fonts import cjk_language, cjk_font
+from print_fonts import cjk_language, cjk_font, selected_font
 language = cjk_language(text)
-font = cjk_font(size, language) if language else ImageFont.truetype(font_path, size)
+style = os.getenv('PRINT_FONT', 'auto')
+if style == 'retro' and language:
+    style = 'serif'
+font = selected_font(size, language, style) if style != 'auto' else (cjk_font(size, language) if language else ImageFont.truetype(font_path, size))
 probe = ImageDraw.Draw(Image.new("L", (1, 1)))
 lines = []
 for paragraph in text.expandtabs(4).splitlines():
