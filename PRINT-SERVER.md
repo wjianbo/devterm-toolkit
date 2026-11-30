@@ -35,3 +35,16 @@ For authenticated mode add `-u "print:$PRINT_TOKEN"` to curl. Use /api/preview f
 ## Status
 
 Experimental. Hardware testing and automatic startup configuration remain pending.
+
+## Font choices
+
+Select Auto, Special Elite, Noto Serif CJK, Noto Sans CJK, Fusion Pixel 12px or Fusion Pixel 10px in the web interface. API field: font=auto|retro|serif|sans|pixel12|pixel10. CLI scripts accept the same values via PRINT_FONT. Retro falls back to Noto Serif for CJK input.
+
+For Fusion Pixel, obtain the proportional or monospaced TTF variants from https://github.com/TakWolf/fusion-pixel-font/releases and copy/rename the appropriate language variants to these local paths (these are toolkit-defined names, not necessarily upstream filenames):
+
+- ~/.local/share/fonts/fusion-pixel-12px-zh_hans.ttf
+- ~/.local/share/fonts/fusion-pixel-12px-ja.ttf
+- ~/.local/share/fonts/fusion-pixel-10px-zh_hans.ttf
+- ~/.local/share/fonts/fusion-pixel-10px-ja.ttf
+
+Use the corresponding native pixel size and language variant. The renderer uses integer multiples of the native size. Missing files cause a rendering error. Fonts are not bundled. Preview before printing; pixel calendar layout has not yet been verified on hardware.
