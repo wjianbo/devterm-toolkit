@@ -37,7 +37,10 @@ def render(path):
     language = request.form.get("language", "auto")
     if language not in ("auto", "zh", "ja"):
         raise ValueError("Unknown language")
-    env = dict(os.environ, PRINT_WIDTH=str(WIDTH), OUTPUT_PNG=str(path), PRINT_LANGUAGE=language)
+    style = request.form.get("font", "auto")
+    if style not in ("auto", "retro", "serif", "sans", "pixel10", "pixel12"):
+        raise ValueError("Unknown font")
+    env = dict(os.environ, PRINT_WIDTH=str(WIDTH), OUTPUT_PNG=str(path), PRINT_LANGUAGE=language, PRINT_FONT=style)
     if mode in ("calendar", "habit"):
         month = datetime.date.fromisoformat(request.form["month"] + "-01")
         cmd = [sys.executable, str(ROOT/"scripts/print-calendar.py"), str(month.year), str(month.month), "--output", str(path)]
@@ -97,7 +100,7 @@ def job(action):
 def index():
     return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DevTerm Print Server</title>
 <style>body{font:16px system-ui;max-width:480px;margin:24px auto;padding:0 16px;background:#f5f4ef;color:#222}input,select,textarea,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:8px 0}button{background:#222;color:white;border:0;border-radius:6px}img{display:block;max-width:100%;margin:16px auto;border:1px solid #ccc}textarea{min-height:140px}</style>
-<h1>DevTerm Print Server</h1><form id="form"><label>Mode<select name="mode" id="mode"><option>text</option><option>todo</option><option>calendar</option><option>habit</option><option>label</option><option>image</option></select></label><label>Language<select name="language"><option value="auto">Auto</option><option value="zh">简体中文</option><option value="ja">日本語</option></select></label><textarea name="text" placeholder="Enter text or one task per line"></textarea><input type="month" name="month" id="month"><input type="file" name="image" accept="image/*"><button type="button" id="preview">Preview</button><button type="button" id="print">Print</button></form><p id="status" role="status"></p><img id="paper" hidden alt="Print preview">
+<h1>DevTerm Print Server</h1><form id="form"><label>Mode<select name="mode" id="mode"><option>text</option><option>todo</option><option>calendar</option><option>habit</option><option>label</option><option>image</option></select></label><label>Language<select name="language"><option value="auto">Auto</option><option value="zh">简体中文</option><option value="ja">日本語</option></select></label><label>Font<select name="font"><option value="auto">Auto</option><option value="retro">Special Elite</option><option value="serif">Noto Serif CJK</option><option value="sans">Noto Sans CJK</option><option value="pixel12">Fusion Pixel 12px</option><option value="pixel10">Fusion Pixel 10px</option></select></label><textarea name="text" placeholder="Enter text or one task per line"></textarea><input type="month" name="month" id="month"><input type="file" name="image" accept="image/*"><button type="button" id="preview">Preview</button><button type="button" id="print">Print</button></form><p id="status" role="status"></p><img id="paper" hidden alt="Print preview">
 <script>
 const f=document.querySelector('#form'), s=document.querySelector('#status'), p=document.querySelector('#paper');
 const d=new Date(); document.querySelector('#month').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
