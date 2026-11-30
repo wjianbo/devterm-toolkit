@@ -37,6 +37,14 @@ def selected_font(size, language, style):
         if not path.is_file():
             raise RuntimeError(f"Missing Fusion Pixel font: {path}")
         return ImageFont.truetype(str(path), max(base, size // base * base))
+    if style == "dotgothic16":
+        from pathlib import Path
+        if language == "zh":
+            return selected_font(size, language, "sans")
+        path = Path.home() / ".local/share/fonts/DotGothic16-Regular.ttf"
+        if not path.is_file():
+            raise RuntimeError("Install DotGothic16 using scripts/install-dotgothic16.sh")
+        return ImageFont.truetype(str(path), size)
     if style == "retro":
         from pathlib import Path
         return ImageFont.truetype(os.getenv("RETRO_FONT") or str(Path.home()/".local/share/fonts/SpecialElite-Regular.ttf"), size)
