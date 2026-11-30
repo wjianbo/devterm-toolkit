@@ -54,8 +54,11 @@ def render(path):
             raise ValueError("Enter text")
         if mode == "todo":
             text = "\n".join("[ ] " + line for line in text.splitlines() if line.strip())
-        if mode == "label":
-            env["FONT_SIZE"] = "40"
+        size = int(request.form.get("size") or (40 if mode == "label" else 24))
+        alignment = request.form.get("alignment", "center" if mode == "label" else "left")
+        if not 12 <= size <= 96 or alignment not in ("left", "center", "right"):
+            raise ValueError("Invalid size or alignment")
+        env.update(FONT_SIZE=str(size), PRINT_ALIGN=alignment)
         subprocess.run([sys.executable, str(ROOT/"scripts/print-pillow.py")], input=text, text=True, env=env, check=True, timeout=20, capture_output=True)
     elif mode == "image":
         with Image.open(request.files["image"].stream) as source:
