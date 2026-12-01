@@ -14,7 +14,7 @@ int ime_open(const char *shared, const char *user) {
     traits.app_name = "rime.devterm_typewriter";
     RimeSetup(&traits);
     RimeInitialize(&traits);
-    if (RimeStartMaintenance(False)) RimeJoinMaintenanceThread();
+    if (RimeStartMaintenance(True)) RimeJoinMaintenanceThread();
     session = RimeCreateSession();
     if (!session || !RimeSelectSchema(session, "luna_pinyin_simp")) {
         if (session) RimeDestroySession(session);
@@ -23,6 +23,11 @@ int ime_open(const char *shared, const char *user) {
         return 0;
     }
     return 1;
+}
+
+int ime_select(const char *schema) {
+    RimeClearComposition(session);
+    return RimeSelectSchema(session, schema);
 }
 
 int ime_key(int key) {
