@@ -72,3 +72,15 @@ Special Elite covers Latin text; CJK support depends on the rendering path and i
 Early development; contributions and reproducible printer compatibility reports are welcome. This is an independent community project, not an official ClockworkPi product.
 
 Third-party fonts and dependencies retain their own licenses. See [third-party notes](THIRD_PARTY.md).
+
+
+### Optional typewriter input methods (Debian / Ubuntu)
+
+From the repository root:
+
+```sh
+bash scripts/setup-ime.sh
+python3 scripts/typewriter.py --ime pinyin --sound soft
+```
+
+The setup script installs Rime and the Pinyin, Double Pinyin and Wubi schemas, then builds the native bridge. Run it again after native bridge updates. Ctrl+Space cycles installed input methods; Ctrl+G cancels composition. Japanese input is planned but not yet implemented. The multilingual frontend is experimental.
