@@ -286,14 +286,14 @@ def main():
             nonlocal bujo, prefix
             bujo = not bujo
             prefix = ""
-            sys.stdout.write("\\x1b7" + ("\\x1b[1;1H" if immersive else "\\r") +
-                             ("BULLET JOURNAL" if bujo else "TYPEWRITER    ") + "\\x1b8")
-            sys.stdout.flush()
+            if immersive:
+                sys.stdout.write("\x1b7\x1b[1;1H" + ("BULLET JOURNAL" if bujo else "TYPEWRITER    ") + "\x1b8")
+                sys.stdout.flush()
             return 0
         lib_bujo.rl_bind_keyseq.argtypes = [ctypes.c_char_p, callback_bujo]
         # Keep the IME pre-input hook intact: use the startup hook for prefixes.
         def start_line():
-            for seq in (b"\\x1bOQ", b"\\x1b[12~"):
+            for seq in (b"\x1bOQ", b"\x1b[12~"):
                 lib_bujo.rl_bind_keyseq(seq, toggle_bujo)
             if bujo and prefix:
                 readline.insert_text(prefix)
