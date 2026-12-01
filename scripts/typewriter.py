@@ -175,6 +175,18 @@ def enable_soft_sound(volume):
     atexit.register(cleanup)
 
 
+BUJO_MARKERS = {".": "•", "o": "○", "-": "–", "x": "×", ">": ">", "<": "<", "*": "★"}
+
+def bujo_render(line):
+    if len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS:
+        return BUJO_MARKERS[line[0]] + line[1:]
+    return line
+
+def bujo_next(line):
+    if len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS and line[2:].strip():
+        return ("." if line[0] in "x><" else line[0]) + " "
+    return ""
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--font", choices=["special-elite", "fusion-pixel", "pixel10", "pixel12", "dotgothic16", "serif", "sans"], default="special-elite")
@@ -187,6 +199,7 @@ def main():
     p.add_argument("--sound", choices=["off", "soft"], default="off")
     p.add_argument("--volume", type=int, default=30, help="Key sound volume (0-100)")
     p.add_argument("--ime", choices=["off", "pinyin"], default="off")
+    p.add_argument("--bujo", action="store_true", help="Start in Bullet Journal mode")
     args = p.parse_args()
     if not 0 <= args.volume <= 100:
         p.error("Volume must be between 0 and 100")
@@ -214,10 +227,10 @@ def main():
         else:
             atexit.register(restore)
             print("\x1b[?1049h\x1b[2J\x1b[H", end="")
-            header = "TYPEWRITER"
+            header = "BULLET JOURNAL" if args.bujo else "TYPEWRITER"
             date = datetime.date.today().isoformat()
             print("\x1b[2m" + header + " " * max(1, cols-len(header)-len(date)-1) + date + "\x1b[0m", end="")
-            footer = f"{args.font} / {args.size}px   |   Ctrl+L: clear   Ctrl+D: exit"
+            footer = f"{args.font} / {args.size}px   |   F2: BuJo   Ctrl+L: clear   Ctrl+D: exit"
             print(f"\x1b[{rows};1H\x1b[2m{footer[:cols-1]}\x1b[0m", end="")
             print(f"\x1b[3;{rows-1}r\x1b[3;1H", end="", flush=True)
     if immersive:
@@ -262,6 +275,30 @@ def main():
             enable_soft_sound(args.volume)
         except (RuntimeError, OSError, ValueError, AttributeError) as exc:
             print(f"Sound unavailable: {exc}", file=sys.stderr)
+    bujo = args.bujo
+    prefix = ""
+    if readline is not None and sys.stdin.isatty():
+        import ctypes
+        lib_bujo = ctypes.CDLL(readline.__file__)
+        callback_bujo = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_int)
+        @callback_bujo
+        def toggle_bujo(count, key):
+            nonlocal bujo, prefix
+            bujo = not bujo
+            prefix = ""
+            sys.stdout.write("\\x1b7" + ("\\x1b[1;1H" if immersive else "\\r") +
+                             ("BULLET JOURNAL" if bujo else "TYPEWRITER    ") + "\\x1b8")
+            sys.stdout.flush()
+            return 0
+        lib_bujo.rl_bind_keyseq.argtypes = [ctypes.c_char_p, callback_bujo]
+        # Keep the IME pre-input hook intact: use the startup hook for prefixes.
+        def start_line():
+            for seq in (b"\\x1bOQ", b"\\x1b[12~"):
+                lib_bujo.rl_bind_keyseq(seq, toggle_bujo)
+            if bujo and prefix:
+                readline.insert_text(prefix)
+            return 0
+        readline.set_startup_hook(start_line)
     count = 0
     while True:
         try:
@@ -270,7 +307,15 @@ def main():
             print()
             break
         try:
-            img = render(line, style, args.size, 384, args.spacing)
+            if bujo and len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS and not line[2:].strip():
+                prefix = ""
+                continue
+            output_line = bujo_render(line) if bujo else line
+            if immersive and output_line != line and line.isascii() and len(line) < cols - 1:
+                sys.stdout.write("\x1b[1A\r\x1b[2K" + output_line + "\n")
+                sys.stdout.flush()
+            prefix = bujo_next(line) if bujo else ""
+            img = render(output_line, style, args.size, 384, args.spacing)
             with args.save.open("a", encoding="utf-8") as log:
                 log.write(line + "\n")
             if args.preview:
