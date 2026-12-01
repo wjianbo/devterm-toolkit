@@ -8,7 +8,7 @@ import unicodedata
 import readline
 
 
-def install(rows, cols, footer):
+def install(rows, cols, footer, initial="pinyin"):
     bridge = C.CDLL(str(Path(__file__).with_name("rime_bridge.so")))
     bridge.ime_open.argtypes = [C.c_char_p, C.c_char_p]
     bridge.ime_open.restype = C.c_int
@@ -24,15 +24,26 @@ def install(rows, cols, footer):
         getattr(lib, name).argtypes = [C.c_int, C.c_int]
     user = Path.home() / ".local/share/devterm-typewriter/rime"
     user.mkdir(parents=True, exist_ok=True)
+    schemas = {"pinyin": "luna_pinyin_simp", "double": "double_pinyin", "wubi": "wubi86"}
+    shared = Path("/usr/share/rime-data")
+    available = {k: v for k, v in schemas.items() if (shared / (v + ".schema.yaml")).exists()}
+    config = user / "default.custom.yaml"
+    config.write_text("patch:\n  schema_list:\n" + "".join("    - schema: " + v + "\n" for v in available.values()), encoding="utf-8")
+    bridge.ime_select.argtypes = [C.c_char_p]
+    bridge.ime_select.restype = C.c_int
     if not bridge.ime_open(b"/usr/share/rime-data", os.fsencode(user)):
         raise RuntimeError("Rime could not load luna_pinyin_simp")
     atexit.register(bridge.ime_close)
-    enabled = True
+    modes = ["en"] + list(available)
+    mode = initial
+    if mode not in available or not bridge.ime_select(available[mode].encode()):
+        raise RuntimeError("Requested Rime schema unavailable: " + mode)
+    labels = {"en": "EN", "pinyin": "拼音", "double": "双拼", "wubi": "五笔"}
 
     def paint():
         preedit = bridge.ime_display().decode("utf-8")
-        status = ("中文 | " + preedit if enabled and preedit else
-                  ("中文" if enabled else "EN") + " | Ctrl+Space: IME | Ctrl+G: cancel | Ctrl+L: clear")
+        status = (labels[mode] + " | " + preedit if mode != "en" and preedit else
+                  labels[mode] + " | Ctrl+Space: next IME | Ctrl+G: cancel | Ctrl+L: clear")
         width = 0
         clipped = []
         for char in status:
@@ -46,24 +57,29 @@ def install(rows, cols, footer):
 
     @callback
     def handle(count, key):
-        nonlocal enabled
+        nonlocal mode
         if key == 0:
             bridge.ime_clear()
-            enabled = not enabled
+            for offset in range(1, len(modes)+1):
+                next_mode = modes[(modes.index(mode)+offset) % len(modes)]
+                if next_mode == "en" or bridge.ime_select(available[next_mode].encode()):
+                    mode = next_mode
+                    break
             paint()
             return 0
         if key == 7:
             bridge.ime_clear()
             paint()
             return 0
-        if enabled:
+        if mode != "en":
+            pending = bool(bridge.ime_display())
             keysym = {8: 0xff08, 127: 0xff08, 10: 0xff0d, 13: 0xff0d}.get(key, key)
             consumed = bridge.ime_key(keysym)
             commit = bridge.ime_commit()
             if commit:
                 lib.rl_insert_text(commit)
             paint()
-            if consumed:
+            if consumed or (pending and key in (8, 127, 10, 13)):
                 return 0
         if key in (10, 13):
             return lib.rl_newline(count, key)
@@ -73,6 +89,10 @@ def install(rows, cols, footer):
 
     for key in [0, 7, 8, 10, 13, 127, *range(32, 127)]:
         lib.rl_bind_key(key, handle)
+    # Xterm may send CSI 3~ for Delete; bind it to composition backspace too.
+    lib.rl_bind_keyseq.argtypes = [C.c_char_p, callback]
+    lib.rl_bind_keyseq(b"\\x1b[3~", handle_delete := callback(lambda count, key: handle(count, 127)))
+    atexit.register(lambda: handle_delete)
     # Keep the callback alive for the lifetime of the interactive program.
     atexit.register(lambda: handle)
     paint()
