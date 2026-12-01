@@ -19,6 +19,8 @@ def install(rows, cols, footer, initial="pinyin"):
     lib = C.CDLL(readline.__file__)
     callback = C.CFUNCTYPE(C.c_int, C.c_int, C.c_int)
     lib.rl_bind_key.argtypes = [C.c_int, callback]
+    lib.rl_bind_keyseq.argtypes = [C.c_char_p, callback]
+    lib.rl_bind_keyseq.restype = C.c_int
     lib.rl_insert_text.argtypes = [C.c_char_p]
     for name in ("rl_insert", "rl_newline", "rl_rubout"):
         getattr(lib, name).argtypes = [C.c_int, C.c_int]
@@ -71,6 +73,12 @@ def install(rows, cols, footer, initial="pinyin"):
             bridge.ime_clear()
             paint()
             return 0
+        if key in (8, 127):
+            if mode != "en" and bridge.ime_display():
+                bridge.ime_key(0xff08)
+                paint()
+                return 0
+            return lib.rl_rubout(count, key)
         if mode != "en":
             pending = bool(bridge.ime_display())
             keysym = {8: 0xff08, 127: 0xff08, 10: 0xff0d, 13: 0xff0d}.get(key, key)
@@ -89,9 +97,16 @@ def install(rows, cols, footer, initial="pinyin"):
 
     for key in [0, 7, 8, 10, 13, 127, *range(32, 127)]:
         lib.rl_bind_key(key, handle)
-    # Xterm may send CSI 3~ for Delete; bind it to composition backspace too.
-    lib.rl_bind_keyseq.argtypes = [C.c_char_p, callback]
-    lib.rl_bind_keyseq(b"\\x1b[3~", handle_delete := callback(lambda count, key: handle(count, 127)))
+    # Bind after Readline initializes and loads inputrc, including terminal aliases.
+    handle_delete = callback(lambda count, key: handle(count, 127))
+    def bind_backspace():
+        for key in (8, 127):
+            lib.rl_bind_key(key, handle)
+        for seq in (b"\\x08", b"\\x7f", b"\\x1b[3~"):
+            lib.rl_bind_keyseq(seq, handle_delete)
+        return 0
+    bind_backspace()
+    readline.set_pre_input_hook(bind_backspace)
     atexit.register(lambda: handle_delete)
     # Keep the callback alive for the lifetime of the interactive program.
     atexit.register(lambda: handle)
