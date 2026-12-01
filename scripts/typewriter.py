@@ -186,6 +186,7 @@ def main():
     p.add_argument("--classic", action="store_true", help="Use the original terminal prompt")
     p.add_argument("--sound", choices=["off", "soft"], default="off")
     p.add_argument("--volume", type=int, default=30, help="Key sound volume (0-100)")
+    p.add_argument("--ime", choices=["off", "pinyin"], default="off")
     args = p.parse_args()
     if not 0 <= args.volume <= 100:
         p.error("Volume must be between 0 and 100")
@@ -245,6 +246,17 @@ def main():
             readline.parse_and_bind('"\\C-l": ""')
     if not immersive:
         print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
+    if args.ime == "pinyin":
+        try:
+            if not immersive:
+                raise RuntimeError("Pinyin currently requires immersive terminal mode")
+            from typewriter_ime import install
+            install(rows, cols, footer)
+        except (RuntimeError, OSError, AttributeError) as exc:
+            restore()
+            immersive = False
+            print(f"IME unavailable: {exc}", file=sys.stderr)
+            return 1
     if args.sound == "soft" and args.volume:
         try:
             enable_soft_sound(args.volume)
