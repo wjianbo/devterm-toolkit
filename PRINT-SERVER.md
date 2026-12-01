@@ -32,6 +32,19 @@ curl -H 'X-Print-Request: 1' \
 
 For authenticated mode add `-u "print:$PRINT_TOKEN"` to curl. Use /api/preview for a PNG. Modes: text, todo (one task per line), label, calendar (month=YYYY-MM), habit (month and text), image (multipart image file). Text rendering uses Special Elite for Latin-only input and Noto Serif CJK SC/JP for Chinese/Japanese. Set language=auto (default), zh, or ja in the form or API. Auto selects Japanese when kana is present, Chinese for Han-only text. Mixed-language text uses one CJK font for the whole text; emoji and rare glyphs are not guaranteed. The CUPS response confirms submission, not physical printing.
 
+
+## iOS share sheet (Internet Clipper)
+
+No additional server code is needed. On an iPhone connected to the same trusted Wi-Fi:
+
+1. Create a shortcut named **Print to DevTerm** and enable Show in Share Sheet. Accept Text and URLs.
+2. Add Get Text from Input, using Shortcut Input.
+3. Add Get Contents of URL, using `http://DEVTERM-IP:8080/api/print` (replace the host and port).
+4. Set Method to POST, add header `X-Print-Request: 1`, and select **Form** (not JSON) as Request Body. Add text fields `mode=text`, `font=auto`, and `text` set to the output of Get Text from Input.
+5. Add Show Result to inspect the server response. For authenticated servers, also set the Authorization header to Basic followed by the Base64 encoding of `print:YOUR_TOKEN`. Do not publish or share a shortcut containing your token.
+
+Test with selected text from Safari or Notes. Some social apps share only a URL; this version prints that URL as text and does not fetch the post. Text is limited to 2,000 characters and the existing rendered-height limit. Use /api/preview instead of /api/print and Quick Look instead of Show Result if you want a preview-only shortcut. A successful print response means CUPS accepted the job, not that paper output was verified. Keep the server on trusted Wi-Fi; do not forward its port to the internet.
+
 ## Status
 
 Experimental. Hardware testing and automatic startup configuration remain pending.
