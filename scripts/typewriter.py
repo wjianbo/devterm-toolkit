@@ -17,13 +17,49 @@ except ImportError:
 from PIL import Image, ImageDraw
 from print_fonts import cjk_language, selected_font
 
-def render(line, style, size, width, spacing):
+def draw_bujo_marker(draw, marker, x, baseline, size, ascent):
+    """Draw font-independent, monochrome BuJo symbols in a fixed cell."""
+    import math
+    radius = max(2, round(size * 0.23))
+    cx = x + round(size * 0.35)
+    cy = baseline - max(radius, min(round(size * 0.40), ascent - radius))
+    stroke = max(1, round(size * 0.08))
+    box = (cx - radius, cy - radius, cx + radius, cy + radius)
+    if marker == "•":
+        dot = max(1, round(radius * 0.55))
+        draw.ellipse((cx-dot, cy-dot, cx+dot, cy+dot), fill=0)
+    elif marker == "○":
+        draw.ellipse(box, outline=0, width=stroke)
+    elif marker == "×":
+        draw.line((cx-radius, cy-radius, cx+radius, cy+radius), fill=0, width=stroke)
+        draw.line((cx-radius, cy+radius, cx+radius, cy-radius), fill=0, width=stroke)
+    elif marker == "–":
+        draw.line((cx-radius, cy, cx+radius, cy), fill=0, width=stroke)
+    elif marker == "★":
+        points = []
+        for i in range(10):
+            angle = -math.pi / 2 + i * math.pi / 5
+            r = radius if i % 2 == 0 else radius * 0.44
+            points.append((round(cx + r * math.cos(angle)), round(cy + r * math.sin(angle))))
+        draw.polygon(points, fill=0)
+    elif marker in (">", "<"):
+        direction = 1 if marker == ">" else -1
+        draw.line((cx-direction*radius, cy-radius, cx+direction*radius, cy,
+                   cx-direction*radius, cy+radius), fill=0, width=stroke)
+
+
+def render(line, style, size, width, spacing, bujo=False):
+    marker = None
+    if bujo and len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS:
+        marker = BUJO_MARKERS[line[0]]
+        line = line[2:]
+    indent = round(size * 0.9) if marker else 0
     language = cjk_language(line)
     font = selected_font(size, language, "serif" if style == "retro" and language else style)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     lines = [""]
     import re
-    limit = width - 24
+    limit = width - 24 - indent
     pending = ""
     for token in re.findall(r"[^\S\n]+|[!-~]+|[^\x00-\x7f]|.", line.expandtabs(4)):
         if token.isspace():
@@ -46,7 +82,9 @@ def render(line, style, size, width, spacing):
     img = Image.new("L", (width, step * len(lines)), 255)
     draw = ImageDraw.Draw(img)
     for i, part in enumerate(lines):
-        draw.text((12, i * step + ascent), part, font=font, fill=0, anchor="ls")
+        draw.text((12 + indent, i * step + ascent), part, font=font, fill=0, anchor="ls")
+    if marker:
+        draw_bujo_marker(draw, marker, 12, ascent, size, ascent)
     return img
 
 def raster(img):
@@ -315,7 +353,7 @@ def main():
                 sys.stdout.write("\x1b[1A\r\x1b[2K" + output_line + "\n")
                 sys.stdout.flush()
             prefix = bujo_next(line) if bujo else ""
-            img = render(output_line, style, args.size, 384, args.spacing)
+            img = render(line, style, args.size, 384, args.spacing, bujo=bujo)
             with args.save.open("a", encoding="utf-8") as log:
                 log.write(line + "\n")
             if args.preview:
