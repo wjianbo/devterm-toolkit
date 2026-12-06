@@ -354,7 +354,12 @@ def main():
         try:
             if pending is not None:
                 if readline is not None and sys.stdin.isatty():
-                    readline.set_startup_hook(lambda: readline.insert_text(pending))
+                    # Keep the regular F2 binding and avoid injecting a second marker.
+                    prefix = ""
+                    def restore_pending():
+                        start_line()
+                        readline.insert_text(pending)
+                    readline.set_startup_hook(restore_pending)
                     try:
                         line = input("" if immersive else "> ")
                     finally:
@@ -366,9 +371,15 @@ def main():
             else:
                 line = input("" if immersive else "> ")
         except (EOFError, KeyboardInterrupt):
+            if pending is not None:
+                print("Unsaved input; copy before exiting:", pending, file=sys.stderr)
+                return 1
             print()
             break
         try:
+            if bujo and journal and not line.strip():
+                prefix = ""
+                continue
             if bujo and len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS and not line[2:].strip():
                 prefix = ""
                 continue
@@ -377,8 +388,8 @@ def main():
                 sys.stdout.write("\x1b[1A\r\x1b[2K" + output_line + "\n")
                 sys.stdout.flush()
             prefix = bujo_next(line) if bujo else ""
-            img = render(line, style, args.size, 384, args.spacing, bujo=bujo)
             def output():
+                img = render(line, style, args.size, 384, args.spacing, bujo=bujo)
                 if args.preview:
                     import tempfile
                     with tempfile.NamedTemporaryFile(dir=args.preview, suffix=".png", delete=False) as out:
