@@ -238,7 +238,18 @@ def main():
     p.add_argument("--volume", type=int, default=30, help="Key sound volume (0-100)")
     p.add_argument("--ime", choices=["off", "pinyin"], default="off")
     p.add_argument("--bujo", action="store_true", help="Start in Bullet Journal mode")
+    p.add_argument("--bujolite", action="store_true", help="Connect BuJo mode to local BujoLite")
+    p.add_argument("--bujo-command", default="bujo", help="BujoLite executable")
     args = p.parse_args()
+    from typewriter_bujolite import Journal, JournalError, submit
+    journal = None
+    if args.bujolite:
+        try:
+            journal = Journal(args.bujo_command)
+            journal.check()
+        except JournalError as exc:
+            p.error(str(exc))
+        args.bujo = True
     if not 0 <= args.volume <= 100:
         p.error("Volume must be between 0 and 100")
     if not 8 <= args.size <= 96 or not 0 <= args.spacing <= 96:
@@ -265,7 +276,7 @@ def main():
         else:
             atexit.register(restore)
             print("\x1b[?1049h\x1b[2J\x1b[H", end="")
-            header = "BULLET JOURNAL" if args.bujo else "TYPEWRITER"
+            header = ("BULLET JOURNAL + BUJOLITE" if journal else "BULLET JOURNAL") if args.bujo else "TYPEWRITER"
             date = datetime.date.today().isoformat()
             print("\x1b[2m" + header + " " * max(1, cols-len(header)-len(date)-1) + date + "\x1b[0m", end="")
             footer = f"{args.font} / {args.size}px   |   F2: BuJo   Ctrl+L: clear   Ctrl+D: exit"
@@ -325,7 +336,7 @@ def main():
             bujo = not bujo
             prefix = ""
             if immersive:
-                sys.stdout.write("\x1b7\x1b[1;1H" + ("BULLET JOURNAL" if bujo else "TYPEWRITER    ") + "\x1b8")
+                sys.stdout.write("\x1b7\x1b[1;1H" + (("BULLET JOURNAL + BUJOLITE" if journal else "BULLET JOURNAL") if bujo else "TYPEWRITER").ljust(25) + "\x1b8")
                 sys.stdout.flush()
             return 0
         lib_bujo.rl_bind_keyseq.argtypes = [ctypes.c_char_p, callback_bujo]
@@ -338,9 +349,22 @@ def main():
             return 0
         readline.set_startup_hook(start_line)
     count = 0
+    pending = None
     while True:
         try:
-            line = input("" if immersive else "> ")
+            if pending is not None:
+                if readline is not None and sys.stdin.isatty():
+                    readline.set_startup_hook(lambda: readline.insert_text(pending))
+                    try:
+                        line = input("" if immersive else "> ")
+                    finally:
+                        readline.set_startup_hook(start_line)
+                else:
+                    print("Unsaved input; copy or re-enter:", pending, file=sys.stderr)
+                    line = input("> ")
+                pending = None
+            else:
+                line = input("" if immersive else "> ")
         except (EOFError, KeyboardInterrupt):
             print()
             break
@@ -354,21 +378,50 @@ def main():
                 sys.stdout.flush()
             prefix = bujo_next(line) if bujo else ""
             img = render(line, style, args.size, 384, args.spacing, bujo=bujo)
-            with args.save.open("a", encoding="utf-8") as log:
-                log.write(line + "\n")
-            if args.preview:
-                import tempfile
-                with tempfile.NamedTemporaryFile(dir=args.preview, suffix=".png", delete=False) as out:
-                    img.save(out, format="PNG")
-                    print(out.name)
-            else:
-                fd = os.open(args.device, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
+            def output():
+                if args.preview:
+                    import tempfile
+                    with tempfile.NamedTemporaryFile(dir=args.preview, suffix=".png", delete=False) as out:
+                        img.save(out, format="PNG")
+                        print(out.name)
+                else:
+                    fd = os.open(args.device, os.O_WRONLY | os.O_NONBLOCK | os.O_NOCTTY)
+                    try:
+                        os.set_blocking(fd, True)
+                        with os.fdopen(fd, "wb", closefd=False) as out:
+                            out.write(raster(img))
+                    finally:
+                        os.close(fd)
+            if bujo and journal:
+                if not line.strip():
+                    continue
                 try:
-                    os.set_blocking(fd, True)
-                    with os.fdopen(fd, "wb", closefd=False) as out:
-                        out.write(raster(img))
-                finally:
-                    os.close(fd)
+                    submit(journal, line, output)
+                except JournalError as exc:
+                    print(str(exc), file=sys.stderr)
+                    pending = line
+                    continue
+                except (OSError, RuntimeError, ValueError) as exc:
+                    print(f"Saved to BujoLite; output failed: {exc}", file=sys.stderr)
+                    # Retry the output only, never append the entry again.
+                    while True:
+                        try:
+                            retry = input("Retry output only? [y/N] ").strip().lower()
+                        except (EOFError, KeyboardInterrupt):
+                            return 1
+                        if retry != "y":
+                            break
+                        try:
+                            output()
+                            break
+                        except (OSError, RuntimeError, ValueError) as retry_error:
+                            print(f"Already saved; output failed: {retry_error}", file=sys.stderr)
+                    count += 1
+                    continue
+            else:
+                with args.save.open("a", encoding="utf-8") as log:
+                    log.write(line + "\n")
+                output()
             count += 1
         except (OSError, RuntimeError, ValueError) as exc:
             restore()
@@ -377,7 +430,7 @@ def main():
             return 1
     restore()
     immersive = False
-    print(f"{count} lines submitted. Saved to {args.save}")
+    print(f"{count} lines submitted." + (" BuJo entries saved via BujoLite." if journal else f" Saved to {args.save}"))
     return 0
 
 if __name__ == "__main__":
