@@ -84,3 +84,24 @@ python3 scripts/typewriter.py --ime pinyin --sound soft
 ```
 
 The setup script installs Rime and the Pinyin, Double Pinyin and Wubi schemas, then builds the native bridge. Run it again after native bridge updates. Ctrl+Space cycles installed input methods; Ctrl+G cancels composition. Japanese input is planned but not yet implemented. The multilingual frontend is experimental.
+
+
+### Typewriter with BujoLite (experimental)
+
+Install the ARM64 BujoLite CLI from [bujolite-cli](https://github.com/wjianbo/bujolite-cli). Use the same BUJOLITE_DIR as your CLI. First test with a disposable journal:
+
+```bash
+export BUJOLITE_DIR="$(mktemp -d)"
+python3 scripts/typewriter.py --bujolite --preview "$(mktemp -d)"
+bujo list --json
+```
+
+For real printing omit --preview. Use --bujo-command /path/to/bujo if the binary is not on PATH. --bujolite starts in connected Bullet Journal mode; F2 switches to ordinary Typewriter and back. Existing --bujo alone stays independent. Connected entries use the CLI's ASCII markers and are saved before rendering/printing; they are not appended to the independent --save log. Ordinary Typewriter still uses --save. Close any running CLI TUI before submitting entries (the CLI owns the journal lock). Save errors restore input in interactive terminals; copy any unsaved entry before exiting. After output failure, retry output only; partial physical printing may duplicate paper, not the digital entry. Sync remains a separate manual CLI operation. No automatic import or sync.
+
+Run adapter tests with:
+
+```bash
+python3 -m unittest discover -s tests -p test_typewriter_bujolite.py
+```
+
+Real DevTerm, Rime, printer and shared CLI smoke tests are required before daily use.
