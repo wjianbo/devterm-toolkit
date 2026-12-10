@@ -264,7 +264,8 @@ def main():
             p.error(str(exc))
     else:
         args.preview.mkdir(parents=True, exist_ok=True)
-    args.save.parent.mkdir(parents=True, exist_ok=True)
+    if not journal:
+        args.save.parent.mkdir(parents=True, exist_ok=True)
     immersive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM", "dumb") != "dumb" and not args.classic and readline is not None
     def restore():
         if immersive:
@@ -307,7 +308,8 @@ def main():
             # Avoid destroying the fixed status bars on unsupported builds.
             readline.parse_and_bind('"\\C-l": ""')
     if not immersive:
-        print(f"Typewriter | {args.font} | Ctrl+D to exit | Saving to {args.save}")
+        destination = "Saving via BujoLite" if journal else f"Saving to {args.save}"
+        print(f"Typewriter | {args.font} | Ctrl+D to exit | {destination}")
     if args.ime == "pinyin":
         try:
             if not immersive:
@@ -326,9 +328,14 @@ def main():
             print(f"Sound unavailable: {exc}", file=sys.stderr)
     bujo = args.bujo
     prefix = ""
+    start_line = None
     if readline is not None and sys.stdin.isatty():
         import ctypes
-        lib_bujo = ctypes.CDLL(readline.__file__)
+        bind_bujo_key = None
+        try:
+            bind_bujo_key = ctypes.CDLL(readline.__file__).rl_bind_keyseq
+        except (OSError, AttributeError):
+            print("F2 unavailable with this terminal readline; select the starting mode with command-line options.", file=sys.stderr)
         callback_bujo = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_int)
         @callback_bujo
         def toggle_bujo(count, key):
@@ -339,11 +346,13 @@ def main():
                 sys.stdout.write("\x1b7\x1b[1;1H" + (("BULLET JOURNAL + BUJOLITE" if journal else "BULLET JOURNAL") if bujo else "TYPEWRITER").ljust(25) + "\x1b8")
                 sys.stdout.flush()
             return 0
-        lib_bujo.rl_bind_keyseq.argtypes = [ctypes.c_char_p, callback_bujo]
+        if bind_bujo_key is not None:
+            bind_bujo_key.argtypes = [ctypes.c_char_p, callback_bujo]
         # Keep the IME pre-input hook intact: use the startup hook for prefixes.
         def start_line():
-            for seq in (b"\x1bOQ", b"\x1b[12~"):
-                lib_bujo.rl_bind_keyseq(seq, toggle_bujo)
+            if bind_bujo_key is not None:
+                for seq in (b"\x1bOQ", b"\x1b[12~"):
+                    bind_bujo_key(seq, toggle_bujo)
             if bujo and prefix:
                 readline.insert_text(prefix)
             return 0
@@ -410,16 +419,27 @@ def main():
                     submit(journal, line, output)
                 except JournalError as exc:
                     print(str(exc), file=sys.stderr)
+                    if not sys.stdin.isatty():
+                        print("BujoLite submission stopped; re-submit the failed line and remaining input only.", file=sys.stderr)
+                        return 1
                     pending = line
                     continue
                 except (OSError, RuntimeError, ValueError) as exc:
                     print(f"Saved to BujoLite; output failed: {exc}", file=sys.stderr)
+                    if not sys.stdin.isatty():
+                        print("BujoLite submission stopped; do not re-submit the saved line.", file=sys.stderr)
+                        return 1
                     # Retry the output only, never append the entry again.
                     while True:
                         try:
+                            if start_line is not None:
+                                readline.set_startup_hook(None)
                             retry = input("Retry output only? [y/N] ").strip().lower()
                         except (EOFError, KeyboardInterrupt):
                             return 1
+                        finally:
+                            if start_line is not None:
+                                readline.set_startup_hook(start_line)
                         if retry != "y":
                             break
                         try:
@@ -430,6 +450,8 @@ def main():
                     count += 1
                     continue
             else:
+                if journal:
+                    args.save.parent.mkdir(parents=True, exist_ok=True)
                 with args.save.open("a", encoding="utf-8") as log:
                     log.write(line + "\n")
                 output()
