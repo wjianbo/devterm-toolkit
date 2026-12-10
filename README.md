@@ -84,3 +84,42 @@ python3 scripts/typewriter.py --ime pinyin --sound soft
 ```
 
 The setup script installs Rime and the Pinyin, Double Pinyin and Wubi schemas, then builds the native bridge. Run it again after native bridge updates. Ctrl+Space cycles installed input methods; Ctrl+G cancels composition. Japanese input is planned but not yet implemented. The multilingual frontend is experimental.
+
+
+### Typewriter with BujoLite (experimental)
+
+Install the ARM64 BujoLite CLI from [bujolite-cli](https://github.com/wjianbo/bujolite-cli). Use the same BUJOLITE_DIR as your CLI. First test with a disposable journal:
+
+```bash
+export BUJOLITE_DIR="$(mktemp -d)"
+python3 scripts/typewriter.py --bujolite --preview "$(mktemp -d)"
+bujo list --json
+```
+
+For real printing omit --preview. Use --bujo-command /path/to/bujo if the binary is not on PATH. --bujolite starts in connected Bullet Journal mode; F2 switches to ordinary Typewriter and back. Existing --bujo alone stays independent. Connected entries use the CLI's ASCII markers and are saved before rendering/printing; they are not appended to the independent --save log. Ordinary Typewriter still uses --save. Close any running CLI TUI before submitting entries (the CLI owns the journal lock). Save errors restore input in interactive terminals; copy any unsaved entry before exiting. After output failure, retry output only; partial physical printing may duplicate paper, not the digital entry. Sync remains a separate manual CLI operation. No automatic import or sync.
+
+Run adapter tests with:
+
+```bash
+python3 -m unittest discover -s tests -p test_typewriter_bujolite.py
+```
+
+For the disposable integration tests on a development machine, point at a known
+BujoLite binary. No printer or remote repository is needed:
+
+```bash
+BUJOLITE_TEST_CLI=/absolute/path/to/bujo python3 -m unittest discover -s tests -p 'test_typewriter_bujolite*.py'
+```
+
+With piped input, a save or output failure stops submission with a non-zero exit.
+The diagnostic distinguishes a failed save from a saved line whose output failed.
+Resume from the first unsaved line, not from the beginning of the batch.
+
+Before daily use on DevTerm, use a fresh disposable root and preview directory
+as above. In a physical terminal, enter a task, a circle or star, and a Chinese
+or Japanese line (use `--ime pinyin` if Rime is configured). Toggle F2 for an
+ordinary line and back; use a disposable `--save` path and check the ordinary
+line appears there only. Inspect the PNGs and confirm `bujo list --json` shows
+each connected line once. Repeat with the printer only when ready. For a printer
+failure, retry output when prompted and check that the journal count is unchanged.
+Verify the physical keyboard, IME and paper output; a PNG does not verify those.
