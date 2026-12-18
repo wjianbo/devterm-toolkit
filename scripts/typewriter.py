@@ -231,7 +231,10 @@ def main():
     p.add_argument("--size", type=int, default=24)
     p.add_argument("--spacing", type=int, default=6)
     p.add_argument("--device", default="/tmp/DEVTERM_PRINTER_IN")
-    p.add_argument("--save", type=Path, default=Path.home() / "typewriter" / (datetime.date.today().isoformat() + ".txt"))
+    p.add_argument("--save", type=Path, help="Output file (a new or resumable Markdown draft in Blog mode)")
+    p.add_argument("--blog", action="store_true", help="Write a local Markdown draft and publish to Jant")
+    p.add_argument("--blog-setup", action="store_true", help="Store Jant credentials locally")
+    p.add_argument("--print", action="store_true", dest="blog_print", help="Enable physical printing in Blog mode")
     p.add_argument("--preview", type=Path, help="Save each line as a PNG instead of printing")
     p.add_argument("--classic", action="store_true", help="Use the original terminal prompt")
     p.add_argument("--sound", choices=["off", "soft"], default="off")
@@ -239,20 +242,47 @@ def main():
     p.add_argument("--ime", choices=["off", "pinyin"], default="off")
     p.add_argument("--bujo", action="store_true", help="Start in Bullet Journal mode")
     args = p.parse_args()
+    if args.blog_setup:
+        from typewriter_blog import setup, BlogError
+        try:
+            setup()
+            return 0
+        except (BlogError, OSError, EOFError, KeyboardInterrupt) as exc:
+            print(f"Setup canceled or failed: {exc}", file=sys.stderr)
+            return 1
+    if args.blog and args.bujo:
+        p.error("--blog and --bujo are separate modes")
+    if args.blog_print and not args.blog:
+        p.error("--print is only needed with --blog")
+    if not args.blog and args.save is None:
+        args.save = Path.home() / "typewriter" / (datetime.date.today().isoformat() + ".txt")
+    printing = not args.blog or args.blog_print
     if not 0 <= args.volume <= 100:
         p.error("Volume must be between 0 and 100")
     if not 8 <= args.size <= 96 or not 0 <= args.spacing <= 96:
         p.error("Invalid size or spacing")
     style = {"special-elite": "retro", "fusion-pixel": "pixel12"}.get(args.font, args.font)
-    if not args.preview:
+    if printing and not args.preview:
         try:
             mode = os.stat(args.device).st_mode
             if not (stat.S_ISFIFO(mode) or stat.S_ISCHR(mode)):
                 p.error("Printer input must be an existing FIFO or character device")
         except OSError as exc:
             p.error(str(exc))
-    else:
+    elif args.preview:
         args.preview.mkdir(parents=True, exist_ok=True)
+    blog = None
+    if args.blog:
+        from typewriter_blog import Draft, BlogError
+        try:
+            blog = Draft(args.save)
+            atexit.register(blog.close)
+            args.save = blog.path
+            if blog.state.get("published"):
+                print("Already published:", blog.state["published"])
+                return 0
+        except (BlogError, OSError, ValueError) as exc:
+            p.error(str(exc))
     args.save.parent.mkdir(parents=True, exist_ok=True)
     immersive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv("TERM", "dumb") != "dumb" and not args.classic and readline is not None
     def restore():
@@ -265,10 +295,14 @@ def main():
         else:
             atexit.register(restore)
             print("\x1b[?1049h\x1b[2J\x1b[H", end="")
-            header = "BULLET JOURNAL" if args.bujo else "TYPEWRITER"
+            header = "TYPEWRITER / BLOG" if blog else ("BULLET JOURNAL" if args.bujo else "TYPEWRITER")
             date = datetime.date.today().isoformat()
             print("\x1b[2m" + header + " " * max(1, cols-len(header)-len(date)-1) + date + "\x1b[0m", end="")
             footer = f"{args.font} / {args.size}px   |   F2: BuJo   Ctrl+L: clear   Ctrl+D: exit"
+            if blog:
+                footer = "F3: Collection | F4: Publish | /help | Ctrl+D: exit"
+                if rows >= 7:
+                    print("\x1b[2;1H" + str(args.save.name)[:cols-1], end="")
             print(f"\x1b[{rows};1H\x1b[2m{footer[:cols-1]}\x1b[0m", end="")
             print(f"\x1b[3;{rows-1}r\x1b[3;1H", end="", flush=True)
     if immersive:
@@ -313,9 +347,13 @@ def main():
             enable_soft_sound(args.volume)
         except (RuntimeError, OSError, ValueError, AttributeError) as exc:
             print(f"Sound unavailable: {exc}", file=sys.stderr)
+    if blog:
+        print("Blog draft:", args.save)
+        print("Title:", blog.state["title"] or "(none)", "| Collection:", blog.state["collection_label"])
+        print("/title TEXT | /collection | /publish | /help")
     bujo = args.bujo
     prefix = ""
-    if readline is not None and sys.stdin.isatty():
+    if readline is not None and sys.stdin.isatty() and "libedit" not in readline.__doc__.lower():
         import ctypes
         lib_bujo = ctypes.CDLL(readline.__file__)
         callback_bujo = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_int)
@@ -329,10 +367,29 @@ def main():
                 sys.stdout.flush()
             return 0
         lib_bujo.rl_bind_keyseq.argtypes = [ctypes.c_char_p, callback_bujo]
+        @callback_bujo
+        def blog_collection(count, key):
+            if not readline.get_line_buffer():
+                readline.insert_text("/collection")
+                lib_bujo.rl_forced_update_display()
+            return 0
+        @callback_bujo
+        def blog_publish(count, key):
+            if not readline.get_line_buffer():
+                readline.insert_text("/publish")
+                lib_bujo.rl_forced_update_display()
+            return 0
         # Keep the IME pre-input hook intact: use the startup hook for prefixes.
         def start_line():
-            for seq in (b"\x1bOQ", b"\x1b[12~"):
-                lib_bujo.rl_bind_keyseq(seq, toggle_bujo)
+            if blog:
+                # Insert the command only on an empty line. Enter confirms it.
+                for seq in (b"\x1bOR", b"\x1b[13~"):
+                    lib_bujo.rl_bind_keyseq(seq, blog_collection)
+                for seq in (b"\x1bOS", b"\x1b[14~"):
+                    lib_bujo.rl_bind_keyseq(seq, blog_publish)
+            else:
+                for seq in (b"\x1bOQ", b"\x1b[12~"):
+                    lib_bujo.rl_bind_keyseq(seq, toggle_bujo)
             if bujo and prefix:
                 readline.insert_text(prefix)
             return 0
@@ -345,6 +402,21 @@ def main():
             print()
             break
         try:
+            if blog:
+                try:
+                    if not line.startswith("//") and blog.command(line):
+                        if blog.state.get("published"):
+                            break
+                        continue
+                    if line.startswith("//"):
+                        line = line[1:]
+                    blog.append(line)
+                except (BlogError, OSError, ValueError, KeyError, EOFError, KeyboardInterrupt) as exc:
+                    print(f"Blog: {exc} (local draft: {args.save})", file=sys.stderr)
+                    continue
+                if not printing and not args.preview:
+                    count += 1
+                    continue
             if bujo and len(line) >= 2 and line[1] == " " and line[0] in BUJO_MARKERS and not line[2:].strip():
                 prefix = ""
                 continue
@@ -354,8 +426,9 @@ def main():
                 sys.stdout.flush()
             prefix = bujo_next(line) if bujo else ""
             img = render(line, style, args.size, 384, args.spacing, bujo=bujo)
-            with args.save.open("a", encoding="utf-8") as log:
-                log.write(line + "\n")
+            if not blog:
+                with args.save.open("a", encoding="utf-8") as log:
+                    log.write(line + "\n")
             if args.preview:
                 import tempfile
                 with tempfile.NamedTemporaryFile(dir=args.preview, suffix=".png", delete=False) as out:
@@ -371,13 +444,21 @@ def main():
                     os.close(fd)
             count += 1
         except (OSError, RuntimeError, ValueError) as exc:
+            if blog:
+                print(f"Print failed: {exc}. Text saved; printing disabled for this session.", file=sys.stderr)
+                printing = False
+                args.preview = None
+                count += 1
+                continue
             restore()
             immersive = False
             print(f"Output failed: {exc}. Check the saved text before retrying.", file=sys.stderr)
             return 1
     restore()
     immersive = False
-    print(f"{count} lines submitted. Saved to {args.save}")
+    print(f"{count} lines {'saved' if blog else 'submitted'}. Saved to {args.save}")
+    if blog and blog.state.get("published"):
+        print("Published:", blog.state["published"])
     return 0
 
 if __name__ == "__main__":
