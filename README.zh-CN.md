@@ -135,3 +135,44 @@ python3 scripts/print-calendar.py 2026 12 --output /tmp/calendar.png
 ### Habit Tracker
 
 `python3 scripts/print-calendar.py --habit "Read 10 pages"` 打印当月习惯追踪卡；也可指定年月。每天完成后手写圈出日期。省略 `--habit` 保持普通月历。习惯名称自动缩小以适应纸宽，建议使用简短英文；新增模式尚未真机验证。
+
+## Blog 模式（Jant）
+
+把 DevTerm 当作可以发表博客的打字机。Blog 是独立模式，不改变原有
+Typewriter 和 BuJo 的使用方式。
+
+在 Jant 后台 Settings → API Tokens 创建专用 Token，然后执行：
+
+```sh
+python3 scripts/typewriter.py --blog-setup
+python3 scripts/typewriter.py --blog --ime pinyin --sound soft
+# 边写边打印（可选）
+python3 scripts/typewriter.py --blog --print --ime pinyin
+# 恢复退出时显示的 Markdown 文件
+python3 scripts/typewriter.py --blog --save ~/typewriter/blog/NAME.md
+```
+
+初始化时输入博客 HTTPS 地址和 Token，Token 不回显，保存在
+`~/.config/devterm-typewriter/jant.json`（或 XDG_CONFIG_HOME 下），
+文件权限为 0600。不要分享或提交该文件。
+
+每次回车立即保存正文，断网也能写；尚未回车的内容不会保存。Markdown
+段落之间空一行。草稿默认存于 `~/typewriter/blog/`，备份或移动时请
+同时保留对应的 `.md.json` 元数据。
+
+- `/title 标题`：设置标题，单独输入 `/title` 清空标题。
+- F3 / `/collection`：选择一个栏目或不分类。
+- F4 / `/publish`：保存为远程草稿，或正式发表（需输入 PUBLISH 确认）。
+- `/help`：帮助；Ctrl+D：退出但不发表。
+- F3/F4 在 GNU Readline 空白输入行插入对应命令，按回车执行。
+  使用中文输入法时，请先结束组字，并切换到 EN 再输入菜单选项。
+- 如需输入字面上的 /publish，请写成 `//publish`。
+
+上传后重新打开同一草稿会使用原文章 ID，而不是创建新文章。正式发表成功
+后会结束本次写作，显示链接；暂不支持已发布文章的编辑或下载历史文章。
+若创建超时，程序尝试通过唯一 slug 找回原文章；找不到时不会自动再次
+创建。只有在后台确认文章没有创建后，才可使用 `/retry` 并输入 RETRY
+重新尝试（只创建远程草稿）。发布结果不确定时，再执行 /publish 检查
+原文章，不要新建文件重发。请避免同时在浏览器和 DevTerm 编辑同一草稿。
+
+API 文档：https://jant.me/docs/api
