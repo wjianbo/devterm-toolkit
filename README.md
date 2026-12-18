@@ -84,3 +84,63 @@ python3 scripts/typewriter.py --ime pinyin --sound soft
 ```
 
 The setup script installs Rime and the Pinyin, Double Pinyin and Wubi schemas, then builds the native bridge. Run it again after native bridge updates. Ctrl+Space cycles installed input methods; Ctrl+G cancels composition. Japanese input is planned but not yet implemented. The multilingual frontend is experimental.
+
+## Blog mode (Jant)
+
+Write and publish Markdown notes without opening a browser. This is a separate
+mode; ordinary Typewriter and BuJo keep their existing behavior.
+
+1. In your Jant site, open Settings → API Tokens and issue a dedicated token.
+2. Run the setup once, entering your HTTPS blog URL and token at the prompts.
+   The token is not echoed and is saved in a user-only configuration file
+   (`~/.config/devterm-typewriter/jant.json`, or under `$XDG_CONFIG_HOME`).
+   Do not share this file; Jant tokens have broad site access.
+
+```sh
+python3 scripts/typewriter.py --blog-setup
+python3 scripts/typewriter.py --blog --ime pinyin --sound soft
+# Optional thermal printing
+python3 scripts/typewriter.py --blog --print --ime pinyin
+# Resume the Markdown file shown on exit
+python3 scripts/typewriter.py --blog --save ~/typewriter/blog/NAME.md
+```
+
+Every submitted line (Enter) is saved locally immediately, even without a
+network or an enabled printer. The current unsubmitted input line is not saved.
+Use a blank line between Markdown paragraphs. Drafts live in
+`~/typewriter/blog/`; keep the neighboring `.md.json` metadata with each file
+when moving or backing it up. One process may open a draft at a time.
+
+| Command | Action |
+| --- | --- |
+| `/title TEXT` | Set an optional title; `/title` clears it |
+| `/collection` | Choose one existing Jant Collection (or none) |
+| `/publish` | Save a remote draft or explicitly publish publicly |
+| `/help` | Show commands |
+| Ctrl+D | Exit without publishing |
+
+On GNU Readline, F3/F4 on an empty line insert `/collection`/`/publish`;
+press Enter to run the command. When using the Chinese IME, finish composition
+and switch to EN with Ctrl+Space for menu input/confirmation. Use `//publish`
+to write the literal text `/publish`. F2 remains the Typewriter/BuJo toggle
+outside Blog mode.
+
+Publication requires typing `PUBLISH` in the confirmation prompt. The same
+remote draft is reused after reopening. A successful publication closes the
+writing session and prints the post URL. Editing an already published post
+and downloading existing blog posts are not supported yet.
+
+If creation times out, the next attempt looks up the original unique slug
+among your Jant posts. If it cannot find the post it refuses an automatic
+second creation. Only after checking the Jant dashboard and confirming that
+the post was not created, use `/retry` and type `RETRY` to allow another
+attempt (remote draft only). If publication is uncertain, use `/publish`
+again to check the original post; do not create a new draft. Offline drafts
+remain local. Avoid editing a draft simultaneously in the Jant web UI.
+
+API reference: https://jant.me/docs/api
+
+Local tests (no credentials or network needed):
+```sh
+python3 -m unittest discover -s tests -v
+```
