@@ -64,6 +64,8 @@ class Jant:
         self.url = validate_url(url)
         self.token = token
         self.opener = build_opener(NoRedirect())
+        # Identify the actual API client; Cloudflare may reject Python-urllib.
+        self.opener.addheaders = [("User-Agent", "DevTerm-Toolkit-Typewriter/1.0")]
 
     @classmethod
     def configured(cls):
@@ -86,7 +88,15 @@ class Jant:
                     raise ValueError("Expected an object")
                 return result
         except HTTPError as exc:
-            error = BlogError(f"Jant returned HTTP {exc.code}. Local draft retained.")
+            detail = ""
+            if exc.code == 403:
+                try:
+                    body = json.loads(exc.read(8192))
+                    if isinstance(body, dict) and body.get("error_code") in (1010, "1010"):
+                        detail = " Cloudflare 1010 (browser signature blocked)."
+                except (OSError, ValueError):
+                    pass
+            error = BlogError(f"Jant returned HTTP {exc.code} ({method}).{detail} Local draft retained.")
             error.status = exc.code
             raise error from None
         except (OSError, URLError, ValueError) as exc:
