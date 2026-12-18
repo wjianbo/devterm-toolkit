@@ -1,4 +1,6 @@
 import json
+import io
+from urllib.error import HTTPError
 from pathlib import Path
 import subprocess
 import sys
@@ -136,6 +138,21 @@ class BlogTests(unittest.TestCase):
         with self.assertRaises(BlogError):
             self.draft.send(self.api)
         self.assertFalse(self.api.calls)
+
+    def test_descriptive_user_agent(self):
+        api = Jant("https://example.test", "jnt_test")
+        self.assertIn(("User-Agent", "DevTerm-Toolkit-Typewriter/1.0"), api.opener.addheaders)
+
+    def test_cloudflare_diagnostic_excludes_secret(self):
+        api = Jant("https://example.test", "jnt_test")
+        error = HTTPError(api.url, 403, "Forbidden", {}, io.BytesIO(
+            b'{"error_code":1010,"detail":"jnt_test"}'))
+        with patch.object(api.opener, "open", side_effect=error):
+            with self.assertRaises(BlogError) as result:
+                api.collections()
+        self.assertIn("Cloudflare 1010", str(result.exception))
+        self.assertNotIn("jnt_test", str(result.exception))
+        self.assertEqual(result.exception.status, 403)
 
     def test_secure_url(self):
         for url in ("http://example.test", "https://user:password@example.test", "https://example.test/?x=y"):
