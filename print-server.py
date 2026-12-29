@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Authenticated LAN print server for DevTerm Toolkit."""
-import argparse, os, sys, secrets, subprocess, tempfile, threading, datetime, io
+import argparse, os, sys, secrets, subprocess, tempfile, threading, datetime, io, ipaddress
 from pathlib import Path
 from flask import Flask, request, Response, jsonify, send_file
 from PIL import Image, ImageOps, ImageDraw, ImageFont
@@ -114,4 +114,16 @@ if __name__ == "__main__":
         parser.error("Set PRINT_TOKEN to a random password of at least 16 characters")
     if args.lan and not AUTH:
         print("Warning: anyone on the local network can print. Use trusted Wi-Fi only.", flush=True)
-    serve(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=int(os.getenv("PRINT_PORT","8080")), threads=2)
+    port = int(os.getenv("PRINT_PORT", "8080"))
+    print(f"Local: http://127.0.0.1:{port}/", flush=True)
+    if args.lan:
+        try:
+            addresses = subprocess.check_output(["hostname", "-I"], text=True, timeout=3).split()
+            ips = sorted({str(ipaddress.IPv4Address(a)) for a in addresses if ":" not in a and not ipaddress.IPv4Address(a).is_loopback})
+            for ip in ips:
+                print(f"LAN:   http://{ip}:{port}/", flush=True)
+            if not ips:
+                print("LAN: No IPv4 address detected.", flush=True)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            print("LAN: Unable to detect addresses; run hostname -I.", flush=True)
+    serve(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=port, threads=2)
